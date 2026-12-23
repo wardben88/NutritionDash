@@ -10,7 +10,20 @@ const fields=[
  {key:'water',label:'Total body water (kg)',min:0,max:500},
  {key:'bmr',label:'BMR (kcal)',min:0,max:10000},
  {key:'visceral',label:'Visceral fat rating',min:0,max:100},
- {key:'height',label:'Scan height (cm)',min:0,max:260}
+ {key:'height',label:'Scan height (cm)',min:0,max:260},
+ {key:'bmi',label:'BMI (reported)',min:0,max:100},
+ {key:'metabolicAge',label:'Metabolic age (reported)',min:0,max:120},
+ {key:'bone',label:'Bone mass (kg)',min:0,max:50},
+ {key:'bodyProtein',label:'Body protein (kg)',min:0,max:150},
+ {key:'waterPct',label:'Total body water (%)',min:0,max:100},
+ {key:'ecw',label:'Extracellular water (kg)',min:0,max:200},
+ {key:'icw',label:'Intracellular water (kg)',min:0,max:200},
+ {key:'ecwPct',label:'ECW/TBW (%)',min:0,max:100},
+ ...['trunk','leftArm','rightArm','leftLeg','rightLeg'].flatMap((key,i)=>[
+  {key:key+'Muscle',label:['Trunk','Left arm','Right arm','Left leg','Right leg'][i]+' muscle (kg)',min:0,max:200,segment:true},
+  {key:key+'FatPct',label:['Trunk','Left arm','Right arm','Left leg','Right leg'][i]+' fat (%)',min:0,max:100,segment:true},
+  {key:key+'FatKg',label:['Trunk','Left arm','Right arm','Left leg','Right leg'][i]+' fat (kg)',min:0,max:200,segment:true}
+ ])
 ];
 const decimal='([0-9]{1,3}[.,][0-9]{1,2})(?![0-9])';
 const scanDate=s=>{
@@ -33,11 +46,40 @@ function candidates(raw){
  // The MC-980 summary sometimes appears as a labelled row followed by five kg values.
  const summary=s.match(/\bWeight\s+FFM\s*[|\\{]*\s*Muscle\s*Mass\s*(?:TBW|Taw)\s*(?:ICW|Tw)[ \t]*[^\n]*\n([^\n]+)/i);
  if(summary){let nums=[...summary[1].matchAll(/([0-9]{1,3}[.,][0-9]{1,2})\s*k[gge]?\b/gi)].map(m=>m[1]);if(nums.length===5){['kg','ffm','muscle','water'].forEach((k,i)=>add(k,nums[i]))}}
+ row('bmi','BMI');one('metabolicAge',/^\s*Metabolic\s*Age\s*[:|]?\s*(\d{1,2})\b/gim);
+ // Numeric values must follow unambiguous labels. The crop-specific segment parser below never uses reference scores.
+ one('bone',/\bBone\s*Mass\s*[:|]?\s*(\d{1,2}[.,]\d{1,2})\s*k[gge]\b/gi);
+ one('bodyProtein',/\bProtein\s*[:|]?\s*(\d{1,2}[.,]\d{1,2})\s*k[gge]\b/gi);
+ one('ecw',/\bECW\s*[:|]?\s*(\d{1,2}[.,]\d{1,2})\s*k[gge]\b/gi);
+ one('icw',/\bICW\s*[:|]?\s*(\d{1,2}[.,]\d{1,2})\s*k[gge]\b/gi);
+ one('ecwPct',/\bECW\s*[/|]\s*TBW\s*[:|]?\s*(\d{1,2}[.,]\d{1,2})\s*%/gi);
+ one('waterPct',/^\s*[|!]*\s*(?:TBW|Total\s*Body\s*Water)\s*[:|]?\s*(?:\d{1,3}[.,]\d{1,2}\s*kg\s*)?(\d{1,2}[.,]\d{1,2})\s*%/gim);
+ // In the original Tanita layout the upper-right summary labels share one line.
+ const top=s.match(/\bFat\s*Mass\s*[|\[\]]*\s*Bone\s*Mass\s*[|\[\]]*\s*Protein\s*[|\[\]]*\s*ECW[^\n]*\n([^\n]+)/i);
+ if(top){let ns=[...top[1].matchAll(/(\d{1,3}[.,]\d{1,2})\s*k[gge]/gi)];if(ns.length===4)['fatMass','bone','bodyProtein','ecw'].forEach((k,i)=>add(k,ns[i][1]))}
  let d=scanDate(s);if(d)out.date=[d];return out
 }
+function segmentCandidates(text,kind){
+ const out={},labels={trunk:'Tr[ua]nk',leftArm:'Left\\s*A(?:rm|rn|n|m)',rightArm:'Right\\s*A(?:rm|rn|n|m)',leftLeg:'Left\\s*Leg',rightLeg:'Right\\s*Leg'};
+ const lines=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ for(let [k,label] of Object.entries(labels)){
+  let re=new RegExp('\\b(?:'+label+')\\b','i');
+  for(let i=0;i<lines.length;i++){
+   let m=lines[i].match(re);if(!m)continue;
+   // Never search beyond the label's own line and immediate result line:
+   // otherwise a missed limb label could attribute another limb's measurement to this one.
+   let after=lines[i].slice(m.index+m[0].length),next=lines[i+1]||'',chunk=after+' '+next;
+   if(new RegExp(Object.values(labels).join('|'),'i').test(next))chunk=after;
+   const decimal='(\\d{1,3}[.,]\\d{1,2})',rx=kind==='muscle'?new RegExp(decimal+'\\s*k[gge]\\b','i'):new RegExp(decimal+'\\s*%\\s*(?:[/|l]|7|1)?\\s*'+decimal+'\\s*k[gge]\\b','i'),hit=chunk.match(rx);
+   if(hit){let put=(key,v)=>{let f=fields.find(f=>f.key===key),n=Number(v.replace(',','.'));if(f&&n>=f.min&&n<=f.max)(out[key]??=[]).push(n)};if(kind==='muscle')put(k+'Muscle',hit[1]);else{put(k+'FatPct',hit[1]);put(k+'FatKg',hit[2])}}
+  }
+ }
+ return out
+}
 function parse(parts){
- const all={};for(let t of parts){let c=candidates(t);for(let k of Object.keys(c))(all[k]??=[]).push(...c[k])}
+ const all={};for(let t of parts){let c=t.startsWith('SEGMENT_MUSCLE\n')?segmentCandidates(t.slice(15),'muscle'):t.startsWith('SEGMENT_FAT\n')?segmentCandidates(t.slice(12),'fat'):candidates(t);for(let k of Object.keys(c))(all[k]??=[]).push(...c[k])}
  const values={},conflicts=[];for(let [k,ar] of Object.entries(all)){let u=[...new Set(ar)];if(u.length===1)values[k]=u[0];else conflicts.push(k)}
+ if(values.waterPct!=null&&values.water!=null&&values.kg&&Math.abs(values.water/values.kg*100-values.waterPct)>2){delete values.waterPct;conflicts.push('waterPct')}
  return {values,conflicts}
 }
 function validate(values,today){
@@ -46,7 +88,10 @@ function validate(values,today){
  for(let f of fields){let raw=values[f.key];if(raw===null||raw===undefined||String(raw).trim()===''){if(f.required)throw Error('Enter '+f.label);continue}let v=Number(raw);if(!Number.isFinite(v)||v<f.min||v>f.max)throw Error('Check '+f.label);record[f.key]=v}
  return record
 }
-function checks(r){let w=[];if(r.kg&&r.fat&&r.fatMass!=null&&Math.abs(r.kg*r.fat/100-r.fatMass)>1)w.push('Fat mass does not closely match weight × body fat percentage.');if(r.kg&&r.fatMass!=null&&r.ffm!=null&&Math.abs(r.fatMass+r.ffm-r.kg)>1)w.push('Fat mass + fat-free mass does not closely match weight.');if(r.kg&&r.muscle!=null&&r.muscle>r.kg)w.push('Muscle mass exceeds weight.');if(r.kg&&r.water!=null&&r.water>r.kg)w.push('Body water exceeds weight.');return w}
+function checks(r){let w=[];if(r.kg&&r.fat&&r.fatMass!=null&&Math.abs(r.kg*r.fat/100-r.fatMass)>1)w.push('Fat mass does not closely match weight × body fat percentage.');if(r.kg&&r.fatMass!=null&&r.ffm!=null&&Math.abs(r.fatMass+r.ffm-r.kg)>1)w.push('Fat mass + fat-free mass does not closely match weight.');if(r.kg&&r.muscle!=null&&r.muscle>r.kg)w.push('Muscle mass exceeds weight.');if(r.kg&&r.water!=null&&r.water>r.kg)w.push('Body water exceeds weight.');if(r.ecw!=null&&r.icw!=null&&r.water!=null&&Math.abs(r.ecw+r.icw-r.water)>1)w.push('ECW + ICW differs from total body water.');
+ if(r.waterPct!=null&&r.water!=null&&r.kg&&Math.abs(r.water/r.kg*100-r.waterPct)>2)w.push('Body water percentage differs from water mass / weight.');
+ for(let suffix of ['Muscle','FatKg']){let keys=['trunk','leftArm','rightArm','leftLeg','rightLeg'].map(k=>k+suffix);let total=suffix==='Muscle'?r.muscle:r.fatMass;if(total!=null&&keys.every(k=>r[k]!=null)&&Math.abs(keys.reduce((a,k)=>a+r[k],0)-total)>2)w.push('Segment totals differ from reported whole-body '+(suffix==='Muscle'?'muscle':'fat')+' mass.')}
+ return w}
 function mergeScan(scans,r){const old=scans.find(x=>x.date===r.date);let record={...old,...r};return {scans:[...scans.filter(x=>x.date!==r.date),record],existing:!!old,record}}
 let scriptPromise;
 function loadEngine(){
@@ -58,29 +103,55 @@ function canvasCrop(img,box){
  // Grayscale with gentle contrast; retain fine decimals.
  let data=ctx.getImageData(0,0,c.width,c.height);for(let i=0;i<data.data.length;i+=4){let v=(.299*data.data[i]+.587*data.data[i+1]+.114*data.data[i+2]);v=Math.min(255,Math.max(0,(v-128)*1.12+128));data.data[i]=data.data[i+1]=data.data[i+2]=v}ctx.putImageData(data,0,0);return c
 }
-async function recognize(url,onProgress,signal){
+// Render PDF on device (PDF.js) and use embedded text when present. Never send the document.
+async function openPDF(file,onProgress,signal){
+ const pdfjs=await import('./pdf/pdf.min.mjs'),base=new URL('./pdf/',document.baseURI).href;
+ pdfjs.GlobalWorkerOptions.workerSrc=base+'pdf.worker.min.mjs';
+ const task=pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer()),wasmUrl:base+'wasm/',standardFontDataUrl:base+'standard_fonts/',isEvalSupported:false,enableXfa:false});
+ const abort=()=>task.destroy().catch(()=>{});signal?.addEventListener('abort',abort,{once:true});
+ try{
+  onProgress('Opening PDF locally');let pdf=await task.promise;if(signal?.aborted)throw Error('Cancelled');
+  let page=await pdf.getPage(1),plain=await page.getTextContent(),rows=[];
+  for(let item of plain.items){if(!item.str)continue;let y=item.transform[5],x=item.transform[4],row=rows.find(r=>Math.abs(r.y-y)<2.5);if(!row){row={y,items:[]};rows.push(row)}row.items.push({x,text:item.str})}
+  let text=rows.sort((a,b)=>b.y-a.y).map(r=>r.items.sort((a,b)=>a.x-b.x).map(x=>x.text).join(' ')).join('\n');
+  const v=page.getViewport({scale:1}),view=page.getViewport({scale:Math.min(4.25,3300/Math.max(v.width,v.height))}),canvas=document.createElement('canvas');canvas.width=Math.ceil(view.width);canvas.height=Math.ceil(view.height);
+  onProgress('Rendering first PDF page');await page.render({canvasContext:canvas.getContext('2d'),viewport:view,canvas}).promise;
+  let blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PDF rendering failed')),'image/png'));canvas.width=canvas.height=1;
+  return {blob,text,pages:pdf.numPages};
+ }finally{signal?.removeEventListener('abort',abort);await task.destroy().catch(()=>{})}
+}
+async function recognize(url,onProgress,signal,embeddedText=''){
  if(signal?.aborted)throw Error('Cancelled');
  let img=new Image();img.src=url;await img.decode();
- if(!img.naturalWidth||!img.naturalHeight)throw Error('Photo could not be decoded. Try a JPEG or PNG.');
- const T=await loadEngine(),base=new URL('./ocr/',document.baseURI).href;
- let worker;
+ if(!img.naturalWidth||!img.naturalHeight)throw Error('Image could not be decoded. Try a scanned PDF, JPEG or PNG.');
+ const T=await loadEngine(),base=new URL('./ocr/',document.baseURI).href;let worker;
  const check=()=>{if(signal?.aborted)throw Error('Cancelled')};
  const abort=()=>worker?.terminate().catch(()=>{});signal?.addEventListener('abort',abort,{once:true});
  try{
   let stage='Preparing OCR';worker=await T.createWorker('eng',1,{workerPath:base+'worker.min.js',workerBlobURL:false,corePath:base+'tesseract-core-lstm.js',langPath:base.replace(/\/$/,''),gzip:true,cacheMethod:'none',logger:m=>{if(!signal?.aborted)onProgress(stage+' · '+m.status+(Number.isFinite(m.progress)?' '+Math.round(m.progress*100)+'%':''))}});
   check();await worker.setParameters({tessedit_pageseg_mode:'6'});
-  const texts=[],portrait=img.naturalHeight>=img.naturalWidth*1.24;
-  const read=async(box,label)=>{check();stage=label;onProgress(label);const c=canvasCrop(img,box);try{let r=await worker.recognize(c);check();texts.push(r.data.text)}finally{c.width=1;c.height=1}};
-  await read(portrait?[0,0,1,.59]:[0,0,1,1],'Reading report');
-  let p=parse(texts);
-  if(portrait&&/TANITA|MC[- ]?980|Body Composition Analyzer/i.test(texts[0])){
-   await read([.09,.17,.46,.22],'Reading result table');
-   p=parse(texts);
+  const texts=embeddedText.trim()?[embeddedText]:[],portrait=img.naturalHeight>=img.naturalWidth*1.24;
+  const read=async(box,label,prefix='')=>{check();stage=label;onProgress(label);const c=canvasCrop(img,box);try{let r=await worker.recognize(c);check();texts.push(prefix+r.data.text);return r.data.text}finally{c.width=1;c.height=1}};
+  let direct=parse(texts),baseText=embeddedText;
+  if(!direct.values.kg||!direct.values.fat||!direct.values.date||Object.keys(direct.values).length<8)baseText+='\n'+await read(portrait?[0,0,1,.59]:[0,0,1,1],'Reading main report');
+  if(portrait&&/TANITA|MC[- ]?980|Body Composition Analyzer/i.test(baseText)){
+   await read([.09,.17,.46,.22],'Reading weight and composition');
+   await read([.405,.115,.142,.03],'Reading scan height');
+   await read([.10,.30,.45,.19],'Reading water and metabolism');
+   await read([.105,.362,.215,.045],'Reading visceral rating');
+   await read([.105,.408,.425,.075],'Reading body water values');
+   await read([.115,.408,.18,.047],'Reading total body water');
+   await read([.55,.17,.42,.145],'Reading composition summary');
+   await read([.115,.515,.175,.128],'Reading trunk and left-side muscle','SEGMENT_MUSCLE\n');
+   await read([.375,.551,.16,.093],'Reading right-side muscle','SEGMENT_MUSCLE\n');
+   await read([.545,.515,.176,.128],'Reading trunk and left-side fat','SEGMENT_FAT\n');
+   await read([.815,.551,.15,.093],'Reading right-side fat','SEGMENT_FAT\n');
   }
-  if(portrait&&(!p.values.kg||!p.values.fat||!p.values.date)&&!signal?.aborted){await read([0,0,1,1],'Checking full photo');p=parse(texts)}
+  let p=parse(texts);
+  if(portrait&&(!p.values.kg||!p.values.fat||!p.values.date)&&!signal?.aborted){await read([0,0,1,1],'Checking full report');p=parse(texts)}
   return p
  }finally{signal?.removeEventListener('abort',abort);if(worker)try{await worker.terminate()}catch{}}
 }
-const api={fields,parse,validate,checks,mergeScan,recognize};
+const api={fields,parse,validate,checks,mergeScan,recognize,openPDF};
 if(typeof module!=='undefined')module.exports=api;else root.Tanita=api
 })(globalThis);
