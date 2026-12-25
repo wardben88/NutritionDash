@@ -3,11 +3,11 @@ android {
     namespace = "com.averagedadtris.fitness"
     compileSdk = 36
     defaultConfig {
-        applicationId = "com.averagedadtris.fitness"
+        applicationId = "com.averagedadtris.fitness.app"
         minSdk = 34
         targetSdk = 35
-        versionCode = 4
-        versionName = "4.0"
+        versionCode = 41
+        versionName = "4.1"
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
