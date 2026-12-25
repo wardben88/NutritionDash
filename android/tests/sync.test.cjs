@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict');
+const C=require('../../core.js'),G=require('../../garmin.js'),S=require('../app/src/main/assets-overlay/android-sync-core.js');
+const end='2026-12-25',day='2026-12-24';
+const manual={date:day,type:'Bike',title:'Long ride',hours:2,planned:2,distance:60000,plannedDistance:60000,tss:90,intensity:.6,power:null,hr:130};
+const act={date:day,type:'Bike',activityType:'road_biking',title:'Ride',key:'id:42',hours:2,distance:59900,power:170,hr:131,maxHr:160,source:'Garmin'};
+const prev=C.blank();prev.workouts.push(manual);prev.nutrition.push({date:day,kcal:2200,protein:140,carbs:250,fat:80,fiber:30,sodium:2100,complete:true,source:'Cronometer'});
+prev.scans.push({date:day,kg:85,fat:18});
+const snapshot={garmin:{fetchedAt:'2026-12-25T01:00:00Z',activities:[act],days:[{date:day,hrv:48,restingHr:53}]},health:{fetchedAt:'2026-12-25T01:00:00Z',nutrition:[{date:day,kcal:500,protein:40},{date:end,kcal:1000,protein:50}],weights:[{date:day,kg:82},{date:end,kg:84}]}};
+const a=S.mergeNative(prev,snapshot,end,C,G);assert(a.changed);assert.equal(a.next.workouts.length,1);assert.equal(a.next.garminActivities.length,1);assert.equal(a.next.garminDays[0].hrv,48);
+assert.equal(a.next.nutrition.find(x=>x.date===day).kcal,2200);assert.equal(a.next.nutrition.find(x=>x.date===end).complete,false);
+assert.equal(a.next.weights.length,1);assert.equal(a.next.weights[0].date,end);assert.equal(a.next.scans[0].kg,85);
+assert(!S.mergeNative(a.next,snapshot,end,C,G).changed);
+const rows=S.effectiveWorkouts(a.next.workouts,a.next.garminActivities);assert.equal(rows.length,1);assert.equal(rows[0].power,170);assert.equal(rows[0].tss,90);
+assert.equal(S.effectiveWorkouts([],a.next.garminActivities).length,1);
+const update=structuredClone(snapshot);update.garmin.fetchedAt='2026-12-25T05:00:00Z';update.garmin.activities[0].power=180;
+const b=S.mergeNative(a.next,update,end,C,G);assert.equal(b.next.garminActivities.length,1);assert.equal(b.next.garminActivities[0].power,180);
+assert.equal(C.raceEstimate(rows,end,{}).legs[1].minutes,360);
+console.log('PASS: repeat sync, source preservation, activity dedup, weight precedence, nutrition completeness, race scenario');
