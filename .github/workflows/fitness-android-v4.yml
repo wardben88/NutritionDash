@@ -1,4 +1,4 @@
-name: Fitness Dashboard Android V4
+name: Fitness Dashboard Android V4.1
 on:
   push:
     branches: [android-auto-sync-v4]
@@ -22,6 +22,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+          cache-read-only: false
       - name: Install Android platform
         uses: android-actions/setup-android@v4
         with:
@@ -33,6 +34,12 @@ jobs:
       - name: Publish APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Fitness-Dashboard-V4
+          name: Fitness-Dashboard-V4.1
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Publish SDK signing tool for local signing
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android-APK-Signer
+          path: ${{ env.ANDROID_HOME }}/build-tools/35.0.0/lib/apksigner.jar
           if-no-files-found: error
