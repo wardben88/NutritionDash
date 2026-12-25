@@ -1,31 +1,10 @@
-# Fitness Dashboard for Android – 4.0
+# Fitness Dashboard 5.1
+Android Health Connect now requests Weight, Body fat and Nutrition read permissions. Direct RENPHO Health records (package com.renpho.health) populate independent RENPHO weight and body fat histories. One latest valid measurement per local Brisbane date and type is retained. Repeated syncs and older observations cannot duplicate or replace more recent observations; the original Tanita and Cronometer arrays are untouched. Generic Health Connect weight remains supported. The daily combined weight trend selects manual entries first, RENPHO second, existing generic Health Connect or Tanita third. The original Tanita body fat history and new RENPHO graph are separate; neither source is used to infer missing muscle measurements. Tanita is optional. Cronometer-only nutrition sync and completeness handling remain unchanged.
 
-Native Android companion for the existing Average Dad Tris dashboard. The website's main branch is unchanged. It bundles the current dashboard, OCR and PDF assets; the native WebView uses a local-only origin. The phone's data never goes to GitHub.
+## Upgrade and permissions
+Export a backup before updating. Install the signed 5.1 APK over V5 (same application ID and certificate). In RENPHO, enable weight and body fat sharing through Health Connect. In the Fitness Dashboard, use Data → Automatic sync → Manage permissions and allow Weight and Body fat plus Nutrition if using Cronometer. Enable optional background access and background sync, then use Sync now. WorkManager attempts background sync approximately every four hours subject to Android restrictions. First reads up to 28 days of available records; previously synced records are retained. If no records are found, check Health Connect's actual stored data and your RENPHO profile. A real-device sync requires the user's permissions and readings.
 
 ## Build
+The Android sources are under android/ and the build workflow runs on the Android build branch. It packages the same web assets and the V4.2 Android-local OCR loader and language model. APK signing is performed privately with the existing certificate, never with a key stored in GitHub. Tests: node --test tests/*.test.cjs and node android/tests/sync.test.cjs.
 
-Requires Android SDK 36, JDK 17 and Gradle 8.11.1. From the repo root:
-```
-node android/tests/sync.test.cjs
-gradle -p android :app:assembleDebug
-```
-APK: `android/app/build/outputs/apk/debug/app-debug.apk`. The optional GitHub Actions workflow builds an APK artifact named Fitness-Dashboard-V4.
-
-## Install and first sync
-
-1. In the current website open **Data → Download backup**. Save your private JSON backup locally.
-2. Install the APK on an Android 14+ phone. In its Data tab, restore the JSON backup (the app has separate storage from the browser).
-3. Garmin Connect web → Profile & Account → Settings → Personal API Key → Create Key. Select expiration, copy the key, and paste it directly into the Android app's **Sync → Connect Garmin** dialog. Do not paste a key into public GitHub, chat or any source file.
-4. In Cronometer, go to More → Connect Apps & Devices → Health Connect. Enable export of food. Back in Fitness Dashboard, go to **Sync → Connect Health Connect** and grant Nutrition, Weight and background read permissions as desired.
-5. Select **Sync now**. The app reads the last 90 days of Garmin activities and up to 28 days of supported wellness and Health Connect records. Nutrition values are partial/unconfirmed because Health Connect does not provide Cronometer's diary-completion marker. The app only counts records written by Cronometer and does not overwrite manually imported nutrition.
-6. Leave Background sync enabled. WorkManager attempts the sync approximately every four hours; Android may delay jobs under battery restrictions. Background Health Connect access is optional and may require enabling it in Android Settings → Health Connect → App permissions.
-
-## Limitations
-
-Garmin personal API is read-only and does not offer every Garmin Connect proprietary metric (e.g. training readiness and acute training load). No data is fabricated; unsupported metrics remain missing or can be entered/imported. TrainingPeaks personal API access is unavailable, so plans and plan adherence still require imports. Circuit 17 remains linked and its detailed CSV import remains available. Tanita scans and the existing import/backup controls are preserved. Automatic native imports do not update the separate public web/PWA's browser-local data. Garmin keys are encrypted by Android Keystore and expire according to the key's selected lifetime. The Android app has no cloud database or analytics.
-
-## Testing
-
-The JavaScript merge module is fixture-tested for repeat sync, preserving completed Cronometer days and scans, Garmin ID de-duplication, matching TrainingPeaks summaries and race extrapolation. A real-device test with the user's own permissions and Garmin key remains necessary. Do not store personal health data, backups, or keys in the repository.
-
-Debug APKs are for personal testing outside Google Play; future APK builds must use the same signing key for in-place updates. Export a backup before reinstalling.
+Build from repo: gradle -p android :app:assembleDebug (SDK 36, JDK 17, Gradle 8.11.1). The resulting debug APK requires the existing private signing certificate before upgrading a signed installation.

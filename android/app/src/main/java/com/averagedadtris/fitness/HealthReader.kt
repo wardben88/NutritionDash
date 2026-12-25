@@ -6,6 +6,7 @@ import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.NutritionRecord
 import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.records.BodyFatRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
@@ -20,7 +21,9 @@ internal object HealthReader {
     const val BACKGROUND = "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
     val NUTRITION = HealthPermission.getReadPermission(NutritionRecord::class)
     val WEIGHT = HealthPermission.getReadPermission(WeightRecord::class)
-    val basePermissions = setOf(NUTRITION, WEIGHT)
+    val BODY_FAT = HealthPermission.getReadPermission(BodyFatRecord::class)
+    val basePermissions = setOf(NUTRITION, WEIGHT, BODY_FAT)
+    private const val RENPHO = "com.renpho.health"
     private val zone = ZoneId.of("Australia/Brisbane")
     fun backgroundAvailable(c: HealthConnectClient) =
         c.features.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND) ==
@@ -40,12 +43,14 @@ internal object HealthReader {
         val client = HealthConnectClient.getOrCreate(context)
         val grants = client.permissionController.getGrantedPermissions()
         if (background && (!backgroundAvailable(client) || BACKGROUND !in grants))
-            throw IllegalStateException("Allow background access in Health Connect for automatic nutrition sync")
-        if (grants.intersect(basePermissions).isEmpty()) throw IllegalStateException("No nutrition or weight read permission")
+            throw IllegalStateException("Allow background access in Health Connect for automatic Health Connect sync")
+        if (grants.intersect(basePermissions).isEmpty()) throw IllegalStateException("No nutrition, weight or body fat read permission")
         val today = LocalDate.now(zone)
         val time = TimeRangeFilter.between(today.minusDays(27).atStartOfDay(zone).toInstant(), Instant.now())
         val nutrition = JSONArray()
         val weights = JSONArray()
+        val renphoWeights = JSONArray()
+        val renphoBodyFat = JSONArray()
         val warnings = mutableListOf<String>()
         if (NUTRITION in grants) {
             val all = readAll(client, NutritionRecord::class, time)
@@ -70,11 +75,30 @@ internal object HealthReader {
         } else warnings.add("Nutrition permission not granted")
         if (WEIGHT in grants) {
             val records=readAll(client, WeightRecord::class, time).filter { it.weight.inKilograms.isFinite() && it.weight.inKilograms>0 }
-            for ((date, rows) in records.groupBy { it.time.atZone(zone).toLocalDate().toString() }.toSortedMap()) {
-                val r=rows.maxByOrNull { it.time } ?: continue
+            val (renpho, other) = records.partition { it.metadata.dataOrigin.packageName == RENPHO }
+            // Dedicated RENPHO history: one latest reading per local date. Never turn smart-scale estimates into Tanita scans.
+            for ((date, rows) in renpho.groupBy { it.time.atZone(zone).toLocalDate().toString() }.toSortedMap()) {
+                val r = rows.maxByOrNull { it.time } ?: continue
+                renphoWeights.put(JSONObject().put("date", date).put("kg", r.weight.inKilograms)
+                    .put("at", r.time.toString()).put("source", "RENPHO · Health Connect"))
+            }
+            // Keep existing generic Health Connect weight sync, but never include RENPHO in that list too.
+            for ((date, rows) in other.groupBy { it.time.atZone(zone).toLocalDate().toString() }.toSortedMap()) {
+                val r = rows.maxByOrNull { it.time } ?: continue
                 weights.put(JSONObject().put("date",date).put("kg",r.weight.inKilograms).put("source","Health Connect"))
             }
+            if (renpho.isEmpty()) warnings.add("No RENPHO weight records found; open RENPHO and sync a weigh-in.")
         } else warnings.add("Weight permission not granted")
-        return JSONObject().put("nutrition",nutrition).put("weights",weights).put("warnings",JSONArray(warnings)).put("fetchedAt",Instant.now().toString())
+        if (BODY_FAT in grants) {
+            val records = readAll(client, BodyFatRecord::class, time)
+                .filter { it.metadata.dataOrigin.packageName == RENPHO && it.percentage.value.isFinite() && it.percentage.value > 0 && it.percentage.value < 100 }
+            for ((date, rows) in records.groupBy { it.time.atZone(zone).toLocalDate().toString() }.toSortedMap()) {
+                val r = rows.maxByOrNull { it.time } ?: continue
+                renphoBodyFat.put(JSONObject().put("date", date).put("fat", r.percentage.value)
+                    .put("at", r.time.toString()).put("source", "RENPHO · Health Connect"))
+            }
+            if (records.isEmpty()) warnings.add("No RENPHO body fat records found; check RENPHO sharing and take a measurement.")
+        } else warnings.add("Body fat permission not granted; select Manage permissions")
+        return JSONObject().put("nutrition",nutrition).put("weights",weights).put("renphoWeights",renphoWeights).put("renphoBodyFat",renphoBodyFat).put("warnings",JSONArray(warnings)).put("fetchedAt",Instant.now().toString())
     }
 }

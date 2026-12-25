@@ -93,47 +93,116 @@ function checks(r){let w=[];if(r.kg&&r.fat&&r.fatMass!=null&&Math.abs(r.kg*r.fat
  for(let suffix of ['Muscle','FatKg']){let keys=['trunk','leftArm','rightArm','leftLeg','rightLeg'].map(k=>k+suffix);let total=suffix==='Muscle'?r.muscle:r.fatMass;if(total!=null&&keys.every(k=>r[k]!=null)&&Math.abs(keys.reduce((a,k)=>a+r[k],0)-total)>2)w.push('Segment totals differ from reported whole-body '+(suffix==='Muscle'?'muscle':'fat')+' mass.')}
  return w}
 function mergeScan(scans,r){const old=scans.find(x=>x.date===r.date);let record={...old,...r};return {scans:[...scans.filter(x=>x.date!==r.date),record],existing:!!old,record}}
+// Every async stage must settle even if a browser worker never answers.
+const TIMEOUT={script:25000,start:45000,read:45000,pdf:30000,image:20000};
+function bounded(work,ms,label,signal){
+ return new Promise((resolve,reject)=>{
+  let timer,done=false;
+  const finish=(fn,v)=>{if(done)return;done=true;clearTimeout(timer);signal?.removeEventListener('abort',cancel);fn(v)};
+  const cancel=()=>finish(reject,Error('Cancelled'));
+  if(signal?.aborted){cancel();return}
+  signal?.addEventListener('abort',cancel,{once:true});
+  timer=setTimeout(()=>finish(reject,Error(label+' timed out')),ms);
+  Promise.resolve().then(work).then(v=>finish(resolve,v),e=>finish(reject,e instanceof Error?e:Error(String(e))));
+ });
+}
 let scriptPromise;
 function loadEngine(){
- if(root.Tesseract)return Promise.resolve(root.Tesseract);
- if(!scriptPromise)scriptPromise=new Promise((resolve,reject)=>{let s=document.createElement('script');s.src=new URL('./ocr/tesseract.min.js',document.baseURI).href;s.onload=()=>resolve(root.Tesseract);s.onerror=()=>reject(Error('OCR engine could not load. Connect to the internet and retry, or enter the numbers manually.'));document.head.appendChild(s)}).catch(e=>{scriptPromise=null;throw e});return scriptPromise
+ if(root.Tesseract?.createWorker)return Promise.resolve(root.Tesseract);
+ if(!scriptPromise){
+  let script;
+  scriptPromise=bounded(()=>new Promise((resolve,reject)=>{
+   script=document.createElement('script');script.src=new URL('./ocr/tesseract.min.js?v=9',document.baseURI).href;
+   script.onload=()=>root.Tesseract?.createWorker?resolve(root.Tesseract):reject(Error('OCR engine did not initialise'));
+   script.onerror=()=>reject(Error('OCR engine could not load. Connect to the internet and retry'));
+   document.head.appendChild(script);
+  }),TIMEOUT.script,'OCR engine download').catch(e=>{script?.remove();scriptPromise=null;throw e});
+ }
+ return scriptPromise
 }
+function enoughText(parsed){let v=parsed.values;return !!(v.date&&v.kg&&v.fat&&Object.keys(v).length>=8)}
 function canvasCrop(img,box){
  const [x,y,w,h]=box,IW=img.naturalWidth,IH=img.naturalHeight,sw=Math.max(1,Math.round(IW*w)),sh=Math.max(1,Math.round(IH*h)),scale=Math.min(3200/Math.max(IW,IH),1.8),c=document.createElement('canvas');c.width=Math.max(1,Math.round(sw*scale));c.height=Math.max(1,Math.round(sh*scale));let ctx=c.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,Math.round(IW*x),Math.round(IH*y),sw,sh,0,0,c.width,c.height);
  // Grayscale with gentle contrast; retain fine decimals.
  let data=ctx.getImageData(0,0,c.width,c.height);for(let i=0;i<data.data.length;i+=4){let v=(.299*data.data[i]+.587*data.data[i+1]+.114*data.data[i+2]);v=Math.min(255,Math.max(0,(v-128)*1.12+128));data.data[i]=data.data[i+1]=data.data[i+2]=v}ctx.putImageData(data,0,0);return c
 }
 // Render PDF on device (PDF.js) and use embedded text when present. Never send the document.
-async function openPDF(file,onProgress,signal){
- const pdfjs=await import('./pdf/pdf.min.mjs'),base=new URL('./pdf/',document.baseURI).href;
+async function openPDF(file,onProgress,signal,onText=()=>{}){
+ onProgress('Opening PDF locally');
+ const pdfjs=await bounded(()=>import('./pdf/pdf.min.mjs'),TIMEOUT.pdf,'PDF engine download',signal),base=new URL('./pdf/',document.baseURI).href;
  pdfjs.GlobalWorkerOptions.workerSrc=base+'pdf.worker.min.mjs';
- const task=pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer()),wasmUrl:base+'wasm/',standardFontDataUrl:base+'standard_fonts/',isEvalSupported:false,enableXfa:false});
- const abort=()=>task.destroy().catch(()=>{});signal?.addEventListener('abort',abort,{once:true});
+ const data=await bounded(()=>file.arrayBuffer(),TIMEOUT.pdf,'Reading PDF file',signal);
+ const task=pdfjs.getDocument({data:new Uint8Array(data),wasmUrl:base+'wasm/',standardFontDataUrl:base+'standard_fonts/',isEvalSupported:false,enableXfa:false});
+ const abort=()=>{try{Promise.resolve(task.destroy()).catch(()=>{})}catch{}};
+ signal?.addEventListener('abort',abort,{once:true});
+ let canvas,text='',pages=0,renderTask;
  try{
-  onProgress('Opening PDF locally');let pdf=await task.promise;if(signal?.aborted)throw Error('Cancelled');
-  let page=await pdf.getPage(1),plain=await page.getTextContent(),rows=[];
-  for(let item of plain.items){if(!item.str)continue;let y=item.transform[5],x=item.transform[4],row=rows.find(r=>Math.abs(r.y-y)<2.5);if(!row){row={y,items:[]};rows.push(row)}row.items.push({x,text:item.str})}
-  let text=rows.sort((a,b)=>b.y-a.y).map(r=>r.items.sort((a,b)=>a.x-b.x).map(x=>x.text).join(' ')).join('\n');
-  const v=page.getViewport({scale:1}),view=page.getViewport({scale:Math.min(4.25,3300/Math.max(v.width,v.height))}),canvas=document.createElement('canvas');canvas.width=Math.ceil(view.width);canvas.height=Math.ceil(view.height);
-  onProgress('Rendering first PDF page');await page.render({canvasContext:canvas.getContext('2d'),viewport:view,canvas}).promise;
-  let blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PDF rendering failed')),'image/png'));canvas.width=canvas.height=1;
-  return {blob,text,pages:pdf.numPages};
- }finally{signal?.removeEventListener('abort',abort);await task.destroy().catch(()=>{})}
+  let pdf=await bounded(()=>task.promise,TIMEOUT.pdf,'Opening PDF',signal);pages=pdf.numPages;
+  let page=await bounded(()=>pdf.getPage(1),TIMEOUT.pdf,'Reading first PDF page',signal);
+  try{
+   const plain=await bounded(()=>page.getTextContent(),TIMEOUT.pdf,'Extracting PDF text',signal),rows=[];
+   for(let item of plain.items){if(!item.str)continue;let y=item.transform[5],x=item.transform[4],row=rows.find(r=>Math.abs(r.y-y)<2.5);if(!row){row={y,items:[]};rows.push(row)}row.items.push({x,text:item.str})}
+   text=rows.sort((a,b)=>b.y-a.y).map(r=>r.items.sort((a,b)=>a.x-b.x).map(x=>x.text).join(' ')).join('\n');
+   onText(text,pages);
+  }catch(e){if(signal?.aborted)throw e;onProgress('PDF text unavailable; rendering for OCR')}
+  const v=page.getViewport({scale:1}),view=page.getViewport({scale:Math.min(4.25,3300/Math.max(v.width,v.height))});
+  canvas=document.createElement('canvas');canvas.width=Math.ceil(view.width);canvas.height=Math.ceil(view.height);
+  try{
+   onProgress('Rendering first PDF page');
+   renderTask=page.render({canvasContext:canvas.getContext('2d'),viewport:view,canvas});
+   await bounded(()=>renderTask.promise,TIMEOUT.pdf,'PDF rendering',signal);
+   let blob=await bounded(()=>new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PDF rendering failed')),'image/png')),TIMEOUT.image,'PDF preview',signal);
+   return {blob,text,pages};
+  }catch(e){if(signal?.aborted||!text.trim())throw e;return {blob:null,text,pages,warning:e.message}}
+ }finally{signal?.removeEventListener('abort',abort);try{renderTask?.cancel()}catch{};if(canvas)canvas.width=canvas.height=1;abort()}
 }
-async function recognize(url,onProgress,signal,embeddedText=''){
+// Start a fresh worker once more if startup fails. The bundled client exposes
+// the native worker before initialisation so timeouts/abort can terminate it.
+async function startWorker(onProgress,signal){
+ const base=new URL('./ocr/',document.baseURI).href;
+ let last;
+ for(let attempt=1;attempt<=2;attempt++){
+  let raw,worker,closed=false,fail;
+  const stop=()=>{if(closed)return;closed=true;try{raw?.terminate()}catch{}};
+  let failure=new Promise((_,reject)=>{fail=reject});failure.catch(()=>{});
+  signal?.addEventListener('abort',stop,{once:true});
+  try{
+   onProgress(attempt===1?'Preparing OCR engine':'Retrying OCR engine (2 of 2)');
+   const T=await bounded(loadEngine,TIMEOUT.script,'OCR engine download',signal);
+   worker=await bounded(()=>Promise.race([failure,T.createWorker('eng',1,{
+    workerPath:base+'worker.min.js?v=9',workerBlobURL:false,corePath:base+'tesseract-core-lstm.js',
+    langPath:base.replace(/\/$/,''),gzip:true,cacheMethod:'none',
+    onWorker:w=>{raw=w;if(closed)w.terminate();else{w.addEventListener('error',e=>fail(Error(e.message||'OCR worker failed to start')));w.addEventListener('messageerror',()=>fail(Error('OCR worker communication failed')))}},
+    errorHandler:e=>fail(Error(String(e))),
+    logger:m=>{if(!closed&&!signal?.aborted)onProgress((m.status||'Preparing OCR')+(Number.isFinite(m.progress)?' · '+Math.round(m.progress*100)+'%':''))}
+   })]),TIMEOUT.start,'OCR startup',signal);
+   await bounded(()=>Promise.race([failure,worker.setParameters({tessedit_pageseg_mode:'6'})]),TIMEOUT.start,'OCR configuration',signal);
+   return {worker,failure,stop:()=>{signal?.removeEventListener('abort',stop);stop();if(!raw)try{Promise.resolve(worker.terminate()).catch(()=>{})}catch{}}};
+  }catch(e){last=e;stop();signal?.removeEventListener('abort',stop);if(signal?.aborted)throw e}
+ }
+ throw Error('OCR could not start after two attempts: '+last.message+'. Check your connection and retry');
+}
+async function recognize(url,onProgress,signal,embeddedText='',onPartial=()=>{},forceOCR=false){
  if(signal?.aborted)throw Error('Cancelled');
- let img=new Image();img.src=url;await img.decode();
- if(!img.naturalWidth||!img.naturalHeight)throw Error('Image could not be decoded. Try a scanned PDF, JPEG or PNG.');
- const T=await loadEngine(),base=new URL('./ocr/',document.baseURI).href;let worker;
- const check=()=>{if(signal?.aborted)throw Error('Cancelled')};
- const abort=()=>worker?.terminate().catch(()=>{});signal?.addEventListener('abort',abort,{once:true});
+ const texts=embeddedText.trim()?[embeddedText]:[],direct=parse(texts);
+ // A sufficiently readable text PDF does not depend on the OCR engine.
+ if(enoughText(direct)&&!forceOCR){onProgress('PDF text extracted');return direct}
+ if(!url)throw Error('No image preview available for OCR; use the extracted text or enter values manually');
+ onProgress('Decoding report image');
+ let img=new Image();img.src=url;await bounded(()=>img.decode(),TIMEOUT.image,'Image decoding',signal);
+ if(!img.naturalWidth||!img.naturalHeight)throw Error('Image could not be decoded. Try a scanned PDF, JPEG or PNG');
+ let session;
  try{
-  let stage='Preparing OCR';worker=await T.createWorker('eng',1,{workerPath:base+'worker.min.js',workerBlobURL:false,corePath:base+'tesseract-core-lstm.js',langPath:base.replace(/\/$/,''),gzip:true,cacheMethod:'none',logger:m=>{if(!signal?.aborted)onProgress(stage+' · '+m.status+(Number.isFinite(m.progress)?' '+Math.round(m.progress*100)+'%':''))}});
-  check();await worker.setParameters({tessedit_pageseg_mode:'6'});
-  const texts=embeddedText.trim()?[embeddedText]:[],portrait=img.naturalHeight>=img.naturalWidth*1.24;
-  const read=async(box,label,prefix='')=>{check();stage=label;onProgress(label);const c=canvasCrop(img,box);try{let r=await worker.recognize(c);check();texts.push(prefix+r.data.text);return r.data.text}finally{c.width=1;c.height=1}};
-  let direct=parse(texts),baseText=embeddedText;
-  if(!direct.values.kg||!direct.values.fat||!direct.values.date||Object.keys(direct.values).length<8)baseText+='\n'+await read(portrait?[0,0,1,.59]:[0,0,1,1],'Reading main report');
+  session=await startWorker(onProgress,signal);
+  const portrait=img.naturalHeight>=img.naturalWidth*1.24;
+  const read=async(box,label,prefix='')=>{
+   if(signal?.aborted)throw Error('Cancelled');
+   onProgress(label);const c=canvasCrop(img,box);
+   try{let r=await bounded(()=>Promise.race([session.failure,session.worker.recognize(c)]),TIMEOUT.read,label,signal);texts.push(prefix+r.data.text);onPartial(parse(texts));return r.data.text}
+   finally{c.width=1;c.height=1}
+  };
+  let baseText=embeddedText;
+  if(forceOCR||!enoughText(direct))baseText+='\n'+await read(portrait?[0,0,1,.59]:[0,0,1,1],'Reading main report');
   if(portrait&&/TANITA|MC[- ]?980|Body Composition Analyzer/i.test(baseText)){
    await read([.09,.17,.46,.22],'Reading weight and composition');
    await read([.405,.115,.142,.03],'Reading scan height');
@@ -150,8 +219,8 @@ async function recognize(url,onProgress,signal,embeddedText=''){
   let p=parse(texts);
   if(portrait&&(!p.values.kg||!p.values.fat||!p.values.date)&&!signal?.aborted){await read([0,0,1,1],'Checking full report');p=parse(texts)}
   return p
- }finally{signal?.removeEventListener('abort',abort);if(worker)try{await worker.terminate()}catch{}}
+ }finally{session?.stop()}
 }
-const api={fields,parse,validate,checks,mergeScan,recognize,openPDF};
+const api={fields,parse,validate,checks,mergeScan,recognize,openPDF,bounded,enoughText};
 if(typeof module!=='undefined')module.exports=api;else root.Tanita=api
 })(globalThis);

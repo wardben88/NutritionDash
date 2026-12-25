@@ -258,7 +258,7 @@ class PrivacyActivity: ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContentView(ScrollView(this).apply { addView(TextView(context).apply {
             setPadding(30,40,30,40);textSize=17f
-            text="Fitness Dashboard • Privacy\n\nHealth Connect permissions are read-only. Food and weight are imported into private storage on your phone to populate your dashboard. Background access is optional for scheduled sync. Health Connect data is not transmitted to any server, analytics service or GitHub. Garmin sync contacts Garmin's official API using your encrypted key. You can pause sync, revoke permissions through Android settings, export a private backup or clear dashboard records. Circuit 17 and external websites open separately in your browser."
+            text="Fitness Dashboard • Privacy\n\nHealth Connect permissions are read-only. Food, weight and RENPHO body fat are imported into private storage on your phone to populate your dashboard. Background access is optional for scheduled sync. Health Connect data is not transmitted to any server, analytics service or GitHub. Garmin sync contacts Garmin's official API using your encrypted key. You can pause sync, revoke permissions through Android settings, export a private backup or clear dashboard records. Circuit 17 and external websites open separately in your browser."
         }) })
     }
 }

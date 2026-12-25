@@ -11,11 +11,11 @@ function syncPanel(){
     '<p>Private to this phone · sync approximately every 4 hours, subject to Android battery settings.</p>'+
     '<div class="listline"><strong>Garmin Connect</strong><span>'+ (s.garminConnected?'Key saved':'Not connected')+'</span></div><p class="note">'+esc(s.garminMessage||'Connect your personal API key')+'<br>Last successful pull: '+esc(fmt(s.garminLast))+'</p>'+
     '<div class="row"><button id="androidGarminConnect" class="subtle">'+(s.garminConnected?'Replace key':'Connect Garmin')+'</button>'+(s.garminConnected?'<button id="androidGarminDisconnect" class="subtle">Disconnect</button>':'')+'</div>'+
-    '<div class="listline" style="margin-top:12px"><strong>Cronometer / weight</strong><span>'+(s.healthConnected?'Permission enabled':'Not connected')+'</span></div><p class="note">'+esc(s.healthMessage||'Connect Health Connect')+'<br>Last successful pull: '+esc(fmt(s.healthLast))+'</p>'+
+    '<div class="listline" style="margin-top:12px"><strong>Cronometer / RENPHO</strong><span>'+(s.healthConnected?'Permission enabled':'Not connected')+'</span></div><p class="note">'+esc(s.healthMessage||'Connect Health Connect')+'<br>Last successful pull: '+esc(fmt(s.healthLast))+'</p>'+
     '<div class="row"><button id="androidHealthConnect" class="subtle">'+(s.healthConnected?'Manage permissions':'Connect Health Connect')+'</button>'+(s.healthConnected?'<button id="androidHealthDisconnect" class="subtle">Pause</button>':'')+'</div>'+
-    '<p class="note">Enable Cronometer food sharing to Health Connect. Food logs are marked unconfirmed because diary completeness is not shared.</p>'+
+    '<p class="note">Enable Cronometer food sharing and RENPHO weight/body fat sharing in Health Connect. Tap Manage permissions after updating to allow Body fat. Food logs are marked unconfirmed because diary completeness is not shared.</p>'+
     '<div class="row" style="margin-top:12px"><label><input id="androidAuto" type="checkbox" '+(s.auto?'checked':'')+'> Background sync</label><button id="androidSyncNow" '+(s.busy?'disabled':'')+'>Sync now</button></div>'+
-    '<p class="note">TrainingPeaks plans, Tanita scans and Circuit 17 detailed sessions still use the existing imports. New Garmin activities feed the training views and race estimates without duplicating matching TrainingPeaks workouts.</p>';
+    '<p class="note">TrainingPeaks plans and Circuit 17 detailed sessions still use the existing imports. Tanita scans are optional and separate from RENPHO. New Garmin activities feed the training views and race estimates without duplicating matching TrainingPeaks workouts.</p>';
   container.querySelector('#androidGarminConnect').onclick=()=>AndroidSync.connectGarmin();
   container.querySelector('#androidGarminDisconnect')?.addEventListener('click',()=>AndroidSync.disconnectGarmin());
   container.querySelector('#androidHealthConnect').onclick=()=>AndroidSync.connectHealth();

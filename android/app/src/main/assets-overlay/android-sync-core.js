@@ -20,6 +20,19 @@ function effectiveWorkouts(manual,garmin){
   }
   return rows;
 }
+// Only accept explicitly identified RENPHO records. Latest valid value per date/metric wins.
+function mergeRenpho(previous, incoming, end, key){
+ const dates=new Map((previous||[]).map(r=>[r.date,r]));
+ let changed=0;
+ for(const r of Array.isArray(incoming)?incoming:[]){
+  if(!r||r.source!=='RENPHO · Health Connect'||!isDate(r.date,end)||!finite(r[key])||r[key]<=0||
+    (key==='fat'&&r[key]>=100)||(key==='kg'&&r[key]>500)||typeof r.at!=='string'||!Number.isFinite(Date.parse(r.at)))continue;
+  const old=dates.get(r.date),row={date:r.date,[key]:r[key],at:r.at,source:'RENPHO · Health Connect'};
+  if(old&&Date.parse(old.at)>Date.parse(row.at))continue;
+  if(!old||old[key]!==row[key]||old.at!==row.at){dates.set(r.date,row);changed++}
+ }
+ return {rows:[...dates.values()].sort((a,b)=>a.date.localeCompare(b.date)),changed};
+}
 function mergeNative(previous,snapshot,end,C,G){
   const next=structuredClone(previous),cursor={...(next.androidSyncCursor||{})},messages=[];
   const g=snapshot.garmin||{},h=snapshot.health||{};
@@ -56,7 +69,9 @@ function mergeNative(previous,snapshot,end,C,G){
       weights.set(r.date,{date:r.date,kg:r.kg,source:'Health Connect'});weightCount++;
     }
     next.nutrition=[...nutrition.values()];next.weights=[...weights.values()];
-    cursor.health=h.fetchedAt;messages.push(count+' Cronometer food-log days · '+weightCount+' weights');
+    const rw=mergeRenpho(next.renphoWeights,h.renphoWeights,end,'kg'),rf=mergeRenpho(next.renphoBodyFat,h.renphoBodyFat,end,'fat');
+    next.renphoWeights=rw.rows;next.renphoBodyFat=rf.rows;
+    cursor.health=h.fetchedAt;messages.push(count+' Cronometer food-log days · '+weightCount+' other weights · '+rw.changed+' RENPHO weights updated · '+rf.changed+' RENPHO body fat updated');
   }
   if(!messages.length)return {next:previous,changed:false};
   next.androidSyncCursor=cursor;

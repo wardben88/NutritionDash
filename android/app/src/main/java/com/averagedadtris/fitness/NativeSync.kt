@@ -48,9 +48,11 @@ internal object NativeSync {
                         store.write("health",data)
                         val n=data.optJSONArray("nutrition")?.length() ?: 0
                         val w=data.optJSONArray("weights")?.length() ?: 0
+                        val rw=data.optJSONArray("renphoWeights")?.length() ?: 0
+                        val rf=data.optJSONArray("renphoBodyFat")?.length() ?: 0
                         val warnings=data.optJSONArray("warnings")
                         val warningText=(0 until (warnings?.length() ?: 0)).joinToString(" · ") { warnings?.optString(it).orEmpty() }
-                        store.status("health","$n food-log days · $w weights" + if(warningText.isNotEmpty()) " · $warningText" else "",true)
+                        store.status("health","$n food-log days · $rw RENPHO weights · $rf RENPHO body fat · $w other weights" + if(warningText.isNotEmpty()) " · $warningText" else "",true)
                     }
                 } catch(e: CancellationException) { throw e }
                 catch(e: Exception) { store.status("health",if(e is IllegalStateException) (e.message ?: "Health Connect unavailable") else "Health Connect read failed. Check permissions. Existing imports kept.",false) }
