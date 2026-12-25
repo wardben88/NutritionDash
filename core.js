@@ -21,7 +21,7 @@ function mergeWorkouts(existing,incoming){let out=[...existing],added=0,updated=
 // Update a planned record only when the single matching actual session arrives, or enrich a matching actual record with the same duration/distance.
 if(candidate&&candidate.hours>0&&!(w.hours>0)&&w.planned===candidate.planned){duplicates++;continue}if(candidate&&((!(candidate.hours>0)&&w.hours>0)||(candidate.hours>0&&w.hours===candidate.hours&&w.distance===candidate.distance))){out[out.indexOf(candidate)]={...candidate,...Object.fromEntries(Object.entries(w).filter(([,v])=>v!==null))};updated++}else{if(old.length&&ws.length===1)ambiguous++;out.push(w);added++}}}return {out,added,updated,duplicates,ambiguous}}
 function mergeDays(old,items){let m=new Map(old.map(x=>[x.date,x])),added=0,updated=0,duplicates=0;for(let x of items){let prev=m.get(x.date);if(!prev){m.set(x.date,x);added++}else if(JSON.stringify(prev)===JSON.stringify(x)){duplicates++}else if(prev.complete===true&&x.complete===false){duplicates++}else{let merged=enrich(prev,x);if(x.source==='Cronometer'&&x.complete!==prev.complete){merged={...x};for(let [k] of NUTRIENTS){if(merged[k]===undefined&&prev[k]!==undefined&&prev.complete===x.complete)merged[k]=prev[k]}}if(JSON.stringify(merged)===JSON.stringify(prev))duplicates++;else{m.set(x.date,merged);updated++}}}return {out:[...m.values()],added,updated,duplicates}}
-function validBackup(b){if(!b||b.version!==1)throw Error('Unsupported backup version');for(let k of ['workouts','nutrition','weights','scans','imports'])if(!Array.isArray(b[k]))throw Error('Missing '+k);const numeric=(v,nullable=true)=>nullable&&v===null||typeof v==='number'&&Number.isFinite(v)&&v>=0;const dates=a=>a.every(x=>x&&iso(x.date));for(let k of ['workouts','nutrition','weights','scans'])if(!dates(b[k]))throw Error('Invalid dates in '+k);if(b.benchmarks===undefined)b.benchmarks=[];if(!Array.isArray(b.benchmarks)||!dates(b.benchmarks)||!b.benchmarks.every(x=>BENCH_KEYS.every(k=>x[k]===undefined||x[k]===null||typeof x[k]==='number'&&Number.isFinite(x[k])&&x[k]>0&&x[k]<=LIMITS[k])&&BENCH_KEYS.some(k=>x[k]>0))||new Set(b.benchmarks.map(x=>x.date)).size!==b.benchmarks.length)throw Error('Invalid performance benchmarks');if(!b.workouts.every(x=>(x.maxHr===undefined||numeric(x.maxHr))&&Object.keys(WORKOUT_NUM).every(k=>x[k]===undefined||numeric(x[k]))&&Object.keys(WORKOUT_TEXT).every(k=>x[k]===undefined||typeof x[k]==='string')&&typeof x.type==='string'&&typeof x.title==='string'&&['hours','planned','distance','plannedDistance','tss','intensity','power','hr'].every(k=>numeric(x[k]))))throw Error('Invalid workouts');if(!b.nutrition.every(x=>typeof x.complete==='boolean'&&['kcal','protein','carbs','fat','fiber','sodium'].every(k=>numeric(x[k]))&&NUTRIENTS.every(([k])=>x[k]===undefined||numeric(x[k]))))throw Error('Invalid nutrition');if(!b.weights.every(x=>numeric(x.kg,false)&&x.kg>0))throw Error('Invalid weights');if(!b.scans.every(x=>numeric(x.kg,false)&&x.kg>0&&numeric(x.fat,false)&&x.fat>0&&x.fat<100&&['fatMass','ffm','muscle','water','bmr','visceral','height',...SCAN_EXTRA].every(k=>x[k]===undefined||numeric(x[k]))))throw Error('Invalid scans');if(!b.targets||!['kcal','protein','carbs','fat'].every(k=>numeric(b.targets[k])))throw Error('Invalid targets');if(!b.imports.every(x=>x&&typeof x.name==='string'&&typeof x.at==='string'&&typeof x.message==='string'))throw Error('Invalid history');if(b.raceGoals!==undefined)validateRaceGoals(b.raceGoals);return b}
+function validBackup(b){if(!b||b.version!==1)throw Error('Unsupported backup version');for(let k of ['workouts','nutrition','weights','scans','imports'])if(!Array.isArray(b[k]))throw Error('Missing '+k);const numeric=(v,nullable=true)=>nullable&&v===null||typeof v==='number'&&Number.isFinite(v)&&v>=0;const dates=a=>a.every(x=>x&&iso(x.date));for(let k of ['workouts','nutrition','weights','scans'])if(!dates(b[k]))throw Error('Invalid dates in '+k);if(b.benchmarks===undefined)b.benchmarks=[];if(!Array.isArray(b.benchmarks)||!dates(b.benchmarks)||!b.benchmarks.every(x=>BENCH_KEYS.every(k=>x[k]===undefined||x[k]===null||typeof x[k]==='number'&&Number.isFinite(x[k])&&x[k]>0&&x[k]<=LIMITS[k])&&BENCH_KEYS.some(k=>x[k]>0))||new Set(b.benchmarks.map(x=>x.date)).size!==b.benchmarks.length)throw Error('Invalid performance benchmarks');if(!b.workouts.every(x=>(x.maxHr===undefined||numeric(x.maxHr))&&Object.keys(WORKOUT_NUM).every(k=>x[k]===undefined||numeric(x[k]))&&Object.keys(WORKOUT_TEXT).every(k=>x[k]===undefined||typeof x[k]==='string')&&typeof x.type==='string'&&typeof x.title==='string'&&['hours','planned','distance','plannedDistance','tss','intensity','power','hr'].every(k=>numeric(x[k]))))throw Error('Invalid workouts');if(!b.nutrition.every(x=>typeof x.complete==='boolean'&&['kcal','protein','carbs','fat','fiber','sodium'].every(k=>numeric(x[k]))&&NUTRIENTS.every(([k])=>x[k]===undefined||numeric(x[k]))))throw Error('Invalid nutrition');if(!b.weights.every(x=>numeric(x.kg,false)&&x.kg>0))throw Error('Invalid weights');if(!b.scans.every(x=>numeric(x.kg,false)&&x.kg>0&&numeric(x.fat,false)&&x.fat>0&&x.fat<100&&['fatMass','ffm','muscle','water','bmr','visceral','height',...SCAN_EXTRA].every(k=>x[k]===undefined||numeric(x[k]))))throw Error('Invalid scans');if(!b.targets||!['kcal','protein','carbs','fat'].every(k=>numeric(b.targets[k])))throw Error('Invalid targets');if(!b.imports.every(x=>x&&typeof x.name==='string'&&typeof x.at==='string'&&typeof x.message==='string'))throw Error('Invalid history');if(b.raceGoals!==undefined)validateRaceGoals(b.raceGoals);if(b.circuitSessions!==undefined)validCircuits(b.circuitSessions);return b}
 const day=d=>new Date(d+'T00:00:00Z').getTime()/864e5;
 const fromDay=n=>new Date(n*864e5).toISOString().slice(0,10);
 const week=d=>fromDay(day(d)-(new Date(d+'T00:00:00Z').getUTCDay()+6)%7);
@@ -69,6 +69,66 @@ function racePlan(rows,end){
  const hours=p.reduce((s,w)=>s+w.planned,0),recorded=p.reduce((s,w)=>s+Math.min(w.planned,Number.isFinite(w.hours)&&w.hours>0?w.hours:0),0);
  return {sessions:p.length,matched:p.filter(w=>w.hours>0).length,hours,recorded,ratio:hours>0?recorded/hours:null,assessable:p.length>=3};
 }
-const api={raceEstimate,racePlan,raceGoals,validateRaceGoals,WORKOUT_NUM,WORKOUT_TEXT,NUTRIENTS,SCAN_EXTRA,average,sportDetails,zones,rollingWeights,iso,num,csv,workouts,nutrition,blank,mergeWorkouts,mergeDays,validBackup,day,fromDay,week,performance,performanceWeeks,parsePace,formatPace,latestBenchmark,saveBenchmark,BENCH_KEYS,LIMITS};if(typeof module!=='undefined')module.exports=api;else root.Core=api
+// Circuit 17 export history: duration belongs to each session, not each movement row.
+const CIRCUIT_HEADERS=['Date','Round','Exercise','Target','Status','Resistance','Session duration (sec)'];
+const circuitTime=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v;
+const circuitInteger=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
+const circuitEntryKey=e=>JSON.stringify([e.round,e.exercise]);
+function validCircuits(rows){
+ if(!Array.isArray(rows)||rows.length>20000)throw Error('Invalid Circuit 17 history');
+ const unique=new Set();
+ for(const h of rows){
+  if(!h||!circuitTime(h.at)||unique.has(h.at)||!circuitInteger(h.seconds,0,604800)||
+     !(h.planned===null||circuitInteger(h.planned,1,51))||!(h.rounds===null||circuitInteger(h.rounds,1,3))||
+     !Array.isArray(h.entries)||!h.entries.length||h.entries.length>51||(h.planned!==null&&h.entries.length>h.planned)||(h.rounds!==null&&h.planned!==null&&h.planned!==h.rounds*17))throw Error('Invalid Circuit 17 session');
+  unique.add(h.at);const seen=new Set();
+  for(const e of h.entries){
+   if(!e||!circuitInteger(e.round,1,3)||(h.rounds!==null&&e.round>h.rounds)||typeof e.exercise!=='string'||!e.exercise.trim()||e.exercise.length>150||typeof e.target!=='string'||e.target.length>120||typeof e.resistance!=='string'||e.resistance.length>120||typeof e.done!=='boolean'||seen.has(circuitEntryKey(e)))throw Error('Invalid Circuit 17 exercise log');
+   seen.add(circuitEntryKey(e));
+  }
+ }
+ return rows;
+}
+function circuitCsv(txt){
+ const {heads,rows}=csv(txt);
+ if(!CIRCUIT_HEADERS.every(h=>heads.includes(h)))throw Error('Choose the Circuit 17 workout history CSV');
+ if(rows.length>100000)throw Error('Circuit 17 history is too large');
+ const sessions=new Map();
+ for(const r of rows){
+  if(!r||!circuitTime(r.Date)||!r.Round?.trim()||!r['Session duration (sec)']?.trim()||!['Done','Skipped'].includes(r.Status))throw Error('Invalid Circuit 17 CSV row');
+  const at=r.Date,seconds=Number(r['Session duration (sec)']),planned=r['Planned exercises']?.trim()?Number(r['Planned exercises']):null,rounds=r['Planned rounds']?.trim()?Number(r['Planned rounds']):null;
+  const h=sessions.get(at)||{at,seconds,planned,rounds,entries:[]};
+  if(h.seconds!==seconds||h.planned!==planned||h.rounds!==rounds)throw Error('Inconsistent Circuit 17 session duration or plan');
+  const e={round:Number(r.Round),exercise:r.Exercise,target:r.Target,resistance:r.Resistance,done:r.Status==='Done'};
+  const existing=h.entries.find(x=>circuitEntryKey(x)===circuitEntryKey(e));
+  if(existing){if(JSON.stringify(existing)!==JSON.stringify(e))throw Error('Conflicting Circuit 17 entries');}
+  else h.entries.push(e);
+  sessions.set(at,h);
+ }
+ const out=[...sessions.values()].sort((a,b)=>a.at.localeCompare(b.at));
+ return validCircuits(out);
+}
+function mergeCircuits(previous,incoming){
+ const m=new Map(validCircuits(previous).map(h=>[h.at,h]));let added=0,updated=0,duplicates=0;
+ for(const h of validCircuits(incoming)){
+  const old=m.get(h.at);
+  if(!old){m.set(h.at,h);added++;continue}
+  const entries=new Map(old.entries.map(e=>[circuitEntryKey(e),e]));
+  for(const e of h.entries){const p=entries.get(circuitEntryKey(e));entries.set(circuitEntryKey(e),p&&!e.resistance?{...e,resistance:p.resistance}:e)}
+  const next={...old,...h,planned:h.planned??old.planned,rounds:h.rounds??old.rounds,entries:[...entries.values()]};
+  if(JSON.stringify(next)===JSON.stringify(old)){duplicates++;continue}
+  m.set(h.at,next);updated++;
+ }
+ const out=validCircuits([...m.values()].sort((a,b)=>a.at.localeCompare(b.at)));return {out,added,updated,duplicates};
+}
+function circuitSummary(rows,end,days){
+ const first=day(end)-days+1,localDay=at=>{const parts=new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(at));const get=t=>parts.find(x=>x.type===t).value;return get('year')+'-'+get('month')+'-'+get('day')};
+ const period=rows.filter(h=>{const d=localDay(h.at);return d<=end&&day(d)>=first});
+ const actual=period.filter(h=>h.entries.some(e=>e.done));
+ return {sessions:actual.length,seconds:actual.reduce((s,h)=>s+h.seconds,0),done:actual.reduce((s,h)=>s+h.entries.filter(e=>e.done).length,0),skipped:period.reduce((s,h)=>s+h.entries.filter(e=>!e.done).length,0),period};
+}
+
+const api={circuitCsv,mergeCircuits,validCircuits,circuitSummary,raceEstimate,racePlan,raceGoals,validateRaceGoals,WORKOUT_NUM,WORKOUT_TEXT,NUTRIENTS,SCAN_EXTRA,average,sportDetails,zones,rollingWeights,iso,num,csv,workouts,nutrition,blank,mergeWorkouts,mergeDays,validBackup,day,fromDay,week,performance,performanceWeeks,parsePace,formatPace,latestBenchmark,saveBenchmark,BENCH_KEYS,LIMITS};if(typeof module!=='undefined')module.exports=api;else root.Core=api
 })(globalThis);
+
 
