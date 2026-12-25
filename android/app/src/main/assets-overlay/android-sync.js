@@ -1,0 +1,55 @@
+(function(){
+'use strict';
+if(!window.AndroidSync)return;
+let syncStatus={},lastStatus='';
+const fmt=t=>t?new Date(t).toLocaleString('en-AU',{timeZone:'Australia/Brisbane',dateStyle:'medium',timeStyle:'short'}):'Not yet synced';
+function syncPanel(){
+  const container=document.createElement('section');
+  container.id='androidSyncPanel';container.className='card';
+  const s=syncStatus;
+  container.innerHTML='<div class="row"><h3>Automatic sync</h3><span class="tag '+(s.busy?'warn':'')+'">'+(s.busy?'Syncing…':s.auto?'Enabled':'Paused')+'</span></div>'+
+    '<p>Private to this phone · sync approximately every 4 hours, subject to Android battery settings.</p>'+
+    '<div class="listline"><strong>Garmin Connect</strong><span>'+ (s.garminConnected?'Key saved':'Not connected')+'</span></div><p class="note">'+esc(s.garminMessage||'Connect your personal API key')+'<br>Last successful pull: '+esc(fmt(s.garminLast))+'</p>'+
+    '<div class="row"><button id="androidGarminConnect" class="subtle">'+(s.garminConnected?'Replace key':'Connect Garmin')+'</button>'+(s.garminConnected?'<button id="androidGarminDisconnect" class="subtle">Disconnect</button>':'')+'</div>'+
+    '<div class="listline" style="margin-top:12px"><strong>Cronometer / weight</strong><span>'+(s.healthConnected?'Permission enabled':'Not connected')+'</span></div><p class="note">'+esc(s.healthMessage||'Connect Health Connect')+'<br>Last successful pull: '+esc(fmt(s.healthLast))+'</p>'+
+    '<div class="row"><button id="androidHealthConnect" class="subtle">'+(s.healthConnected?'Manage permissions':'Connect Health Connect')+'</button>'+(s.healthConnected?'<button id="androidHealthDisconnect" class="subtle">Pause</button>':'')+'</div>'+
+    '<p class="note">Enable Cronometer food sharing to Health Connect. Food logs are marked unconfirmed because diary completeness is not shared.</p>'+
+    '<div class="row" style="margin-top:12px"><label><input id="androidAuto" type="checkbox" '+(s.auto?'checked':'')+'> Background sync</label><button id="androidSyncNow" '+(s.busy?'disabled':'')+'>Sync now</button></div>'+
+    '<p class="note">TrainingPeaks plans, Tanita scans and Circuit 17 detailed sessions still use the existing imports. New Garmin activities feed the training views and race estimates without duplicating matching TrainingPeaks workouts.</p>';
+  container.querySelector('#androidGarminConnect').onclick=()=>AndroidSync.connectGarmin();
+  container.querySelector('#androidGarminDisconnect')?.addEventListener('click',()=>AndroidSync.disconnectGarmin());
+  container.querySelector('#androidHealthConnect').onclick=()=>AndroidSync.connectHealth();
+  container.querySelector('#androidHealthDisconnect')?.addEventListener('click',()=>AndroidSync.disconnectHealth());
+  container.querySelector('#androidAuto').onchange=e=>AndroidSync.setAuto(e.target.checked);
+  container.querySelector('#androidSyncNow').onclick=()=>AndroidSync.syncNow();
+  return container;
+}
+function place(){
+  document.querySelector('#androidSyncPanel')?.remove();
+  if(page==='data') main.querySelector('.stack')?.prepend(syncPanel());
+  const badge=document.querySelector('#nativeSyncButton');
+  if(badge)badge.textContent=syncStatus.busy?'Syncing…':'Sync';
+}
+const formerRender=render;
+render=function(){formerRender();place()};
+const btn=document.createElement('button');btn.id='nativeSyncButton';btn.className='subtle';btn.textContent='Sync';
+btn.onclick=()=>go('data');document.querySelector('.dashboard-actions')?.prepend(btn);
+document.addEventListener('click',e=>{
+  if(e.target.closest('#backup')){e.preventDefault();e.stopImmediatePropagation();AndroidSync.backup(JSON.stringify(state,null,2));}
+  if(e.target.closest('.circuit-link')){e.preventDefault();e.stopImmediatePropagation();AndroidSync.circuit();}
+},true);
+window.refreshAndroidSync=function(){
+  try{
+    const s=JSON.parse(AndroidSync.getSnapshot()), status=JSON.stringify([s.busy,s.garminLast,s.healthLast,s.garminConnected,s.healthConnected,s.auto,s.garminMessage,s.healthMessage]);
+    syncStatus=s;
+    if(!loadError){
+      const result=AndroidSyncCore.mergeNative(state,s,today(),C,G);
+      if(result.changed){if(!save(result.next))return;toast('Automatic sync: dashboard updated');}
+    }
+    if(status!==lastStatus){lastStatus=status;place();}
+  }catch(e){console.warn('Local sync could not be merged');toast('Automatic sync data could not be validated; existing data kept');}
+};
+window.refreshAndroidSync();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)window.refreshAndroidSync()});
+setInterval(()=>{if(!document.hidden)window.refreshAndroidSync()},15000);
+})();
