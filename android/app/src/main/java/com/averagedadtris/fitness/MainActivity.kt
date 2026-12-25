@@ -156,7 +156,7 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun connectGarmin()=runOnUiThread { garminDialog() }
         @JavascriptInterface fun connectHealth()=runOnUiThread { healthPermission() }
         @JavascriptInterface fun syncNow()=runOnUiThread { runSync() }
-        @JavascriptInterface fun setAuto(enabled:Boolean)=runOnUiThread { store.autoEnabled=enabled; NativeSync.schedule(this); refresh() }
+        @JavascriptInterface fun setAuto(enabled:Boolean)=runOnUiThread { store.autoEnabled=enabled; NativeSync.schedule(this@MainActivity); refresh() }
         @JavascriptInterface fun disconnectGarmin()=runOnUiThread {
             AlertDialog.Builder(this@MainActivity).setTitle("Disconnect Garmin?").setMessage("Removes the key from this phone; previously imported data stays.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Disconnect") { _,_->store.clearKey(); store.status("garmin","Disconnected",false); NativeSync.schedule(this@MainActivity); refresh() }.show()
