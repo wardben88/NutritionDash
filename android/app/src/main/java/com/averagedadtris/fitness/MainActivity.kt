@@ -1,6 +1,8 @@
 package com.averagedadtris.fitness
 
 import android.app.AlertDialog
+import android.app.Activity
+import android.provider.OpenableColumns
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -19,6 +21,7 @@ import androidx.webkit.WebViewAssetLoader
 import kotlinx.coroutines.*
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
@@ -28,10 +31,25 @@ class MainActivity : ComponentActivity() {
     private val scope=MainScope()
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var pendingBackup: String?=null
+    @Volatile private var pendingWorkoutCsv: String? = null
+    @Volatile private var pendingWorkoutName: String = "TrainingPeaks.csv"
+    private var readingWorkout = false
     private val origin="appassets.androidplatform.net"
     private val chooser=registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        fileCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result.resultCode,result.data))
-        fileCallback=null
+        val selected = if (result.resultCode == Activity.RESULT_OK) {
+            val returned = result.data
+            buildList<Uri> {
+                returned?.data?.let { if (it.scheme == "content") add(it) }
+                returned?.clipData?.let { clips ->
+                    for (i in 0 until clips.itemCount) clips.getItemAt(i).uri?.let { if (it.scheme == "content") add(it) }
+                }
+            }.distinct().toTypedArray().takeIf { it.isNotEmpty() }
+        } else null
+        val callback = fileCallback; fileCallback=null
+        callback?.onReceiveValue(selected)
+    }
+    private val workoutDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && uri.scheme == "content") readWorkoutCsv(uri)
     }
     private val export=registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         val payload=pendingBackup; pendingBackup=null
@@ -87,7 +105,15 @@ class MainActivity : ComponentActivity() {
         web.webChromeClient=object:WebChromeClient() {
             override fun onShowFileChooser(view:WebView, callback:ValueCallback<Array<Uri>>, params:FileChooserParams):Boolean {
                 fileCallback?.onReceiveValue(null); fileCallback=callback
-                try { chooser.launch(params.createIntent()) } catch(_:Exception) { fileCallback=null; callback.onReceiveValue(null) }
+                // Android Downloads providers often label CSV as Excel, plain text or unknown.
+                // Do not use WebView's strict accept/MIME filter; the existing import parser validates the file.
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                try { chooser.launch(intent) } catch(_:Exception) { fileCallback=null; callback.onReceiveValue(null); message("Unable to open Android file picker") }
                 return true
             }
         }
@@ -101,6 +127,41 @@ class MainActivity : ComponentActivity() {
         NativeSync.schedule(this)
         // Refresh on launch as well as on the periodic schedule; no request until connected.
         if(store.autoEnabled && (store.garminEnabled || store.healthEnabled)) runSync()
+    }
+    /** Read the explicitly selected document directly through Android, bypassing WebView file handling. */
+    private fun readWorkoutCsv(uri: Uri) {
+        if (readingWorkout) { message("A TrainingPeaks import is already running"); return }
+        readingWorkout=true
+        scope.launch {
+            try {
+                val (name, csv) = withContext(Dispatchers.IO) {
+                    val display = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                        if (cursor.moveToFirst()) cursor.getString(0) else null
+                    } ?: "TrainingPeaks.csv"
+                    val bytes = contentResolver.openInputStream(uri)?.use { input ->
+                        val output=ByteArrayOutputStream()
+                        val chunk=ByteArray(32768)
+                        var total=0
+                        while (true) {
+                            val count=input.read(chunk)
+                            if (count < 0) break
+                            total+=count
+                            require(total<=20*1024*1024) { "Choose a CSV under 20 MB" }
+                            output.write(chunk,0,count)
+                        }
+                        output.toByteArray()
+                    } ?: error("Unable to open the selected file")
+                    require(bytes.isNotEmpty()) { "Selected file is empty" }
+                    require(!(bytes.size>=2 && bytes[0]==0x50.toByte() && bytes[1]==0x4b.toByte())) { "Choose the Workout Summary CSV, not a ZIP file" }
+                    display.take(180) to bytes.toString(Charsets.UTF_8)
+                }
+                pendingWorkoutName=name; pendingWorkoutCsv=csv
+                web.evaluateJavascript("window.finishNativeTrainingPeaksImport && window.finishNativeTrainingPeaksImport()", null)
+            } catch (e: CancellationException) { throw e }
+            catch (e: IllegalArgumentException) { message(e.message ?: "Invalid CSV") }
+            catch (_: Exception) { message("Could not read the selected CSV. Try saving it in Downloads first.") }
+            finally { readingWorkout=false }
+        }
     }
     private fun blocked()=WebResourceResponse("text/plain","UTF-8",403,"Forbidden",emptyMap(),ByteArrayInputStream(byteArrayOf()))
     private fun openExternal(uri:Uri) {
@@ -152,6 +213,19 @@ class MainActivity : ComponentActivity() {
         dialog.show()
     }
     inner class Bridge {
+        @JavascriptInterface fun chooseTrainingPeaksCsv() = runOnUiThread {
+            if (readingWorkout) message("A TrainingPeaks import is already running")
+            else try { workoutDocument.launch(arrayOf("*/*")) } catch (_: Exception) { message("Unable to open Downloads") }
+        }
+        // Bridge small chunks to avoid Binder limits for longer CSV exports.
+        @JavascriptInterface fun trainingPeaksCsvLength(): Int = pendingWorkoutCsv?.length ?: 0
+        @JavascriptInterface fun trainingPeaksCsvName(): String = pendingWorkoutName
+        @JavascriptInterface fun trainingPeaksCsvChunk(offset: Int): String {
+            val value = pendingWorkoutCsv ?: return ""
+            if (offset < 0 || offset >= value.length) return ""
+            return value.substring(offset, minOf(offset+32768, value.length))
+        }
+        @JavascriptInterface fun clearTrainingPeaksCsv() { pendingWorkoutCsv=null }
         @JavascriptInterface fun getSnapshot():String=store.snapshot().put("busy",syncing).toString()
         @JavascriptInterface fun connectGarmin()=runOnUiThread { garminDialog() }
         @JavascriptInterface fun connectHealth()=runOnUiThread { healthPermission() }
