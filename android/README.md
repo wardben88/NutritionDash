@@ -4,7 +4,7 @@ Native Android companion for the existing Average Dad Tris dashboard. The websit
 
 ## Build
 
-Requires Android SDK 35, JDK 17 and Gradle 8.9. From the repo root:
+Requires Android SDK 36, JDK 17 and Gradle 8.11.1. From the repo root:
 ```
 node android/tests/sync.test.cjs
 gradle -p android :app:assembleDebug
