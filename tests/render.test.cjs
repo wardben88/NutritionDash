@@ -45,3 +45,12 @@ test('RENPHO body readings appear separately from historical Tanita estimates',(
  app.go('body');assert.match(app.main.innerHTML,/RENPHO · home scale/);assert.match(app.main.innerHTML,/renphoFatChart/);assert.match(app.main.innerHTML,/Tanita body fat/);assert.match(app.main.innerHTML,/Optional Tanita scan/);
  assert.equal(app.writes(),0);
 });
+test('V5.3 renders compact dashboard insights and detail views without touching storage',()=>{
+ const b=boot(null);
+ for(const text of ['Recovery','data reminders','Weekly review','Incomplete evidence'])assert.ok(b.main.innerHTML.includes(text),text);
+ b.go('performance');assert.match(b.main.innerHTML,/Personal bests · recorded sessions/);
+ b.go('garmin');assert.match(b.main.innerHTML,/Recovery indicator/);
+ b.go('race');assert.match(b.main.innerHTML,/Race estimate confidence/);
+ b.go('data');assert.match(b.main.innerHTML,/Smart reminders/);
+ assert.equal(b.writes(),0);
+});

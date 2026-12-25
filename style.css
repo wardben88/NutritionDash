@@ -363,3 +363,28 @@ nav .nav-utility{color:#d7b8e3}
  nav #nativeSyncButton{margin-top:auto}
  nav #nativeSyncButton[hidden]+.nav-utility{margin-top:auto}
 }
+
+/* V5.3: actionable insights without expanding the primary navigation. */
+.insight-shortcut,.reminder-shortcut{display:flex;align-items:center;gap:12px;text-align:left;width:100%;padding:12px 13px;margin-top:9px;min-height:58px;background:var(--card);color:var(--ink);border:1px solid var(--border);border-radius:14px}
+.insight-shortcut>div,.reminder-shortcut>span:nth-child(2){min-width:0;flex:1}
+.insight-shortcut strong,.reminder-shortcut strong{display:block;font-size:13px}
+.insight-shortcut small,.reminder-shortcut small{display:block;font-size:11px;font-weight:500;color:var(--muted);line-height:1.4;margin-top:3px;overflow-wrap:anywhere}
+.insight-shortcut .goal-badge{white-space:normal;max-width:48%;text-align:left}
+.insight-chevron{font-size:23px;color:var(--accent);line-height:1;flex:none}
+.reminder-shortcut{min-height:46px;border-color:#695039;background:#302921}
+.reminder-shortcut strong{color:#ffd093}
+.reminder-dot{width:8px;height:8px;border-radius:50%;background:var(--orange);flex:none}
+.insight-card{margin:12px 0}
+.goal-grid>.insight-card{margin:0}
+.insight-signals{display:grid;gap:0}
+.insight-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);min-width:0}
+.insight-row:last-child{border-bottom:0}
+.insight-row>div:first-child{min-width:0;flex:1}
+.insight-row strong{display:block;font-size:14px;overflow-wrap:anywhere}
+.insight-row small{display:block;color:var(--muted);font-size:11px;line-height:1.45;margin-top:4px}
+.insight-measure{text-align:right;max-width:55%;min-width:0}
+.insight-measure .goal-badge{margin-top:6px;white-space:normal}
+.review-metrics small{font-size:11px;color:var(--muted);font-weight:500}
+.weekly-review details .weekly-focus{box-shadow:none;background:var(--surface);margin-top:10px;border-radius:12px;padding:12px}
+.weekly-review details .weekly-focus ul{font-size:12px;gap:8px}
+@media(max-width:370px){.insight-shortcut,.reminder-shortcut{gap:7px;padding:9px}.insight-shortcut .goal-badge{font-size:10px}.insight-chevron{font-size:19px}}
