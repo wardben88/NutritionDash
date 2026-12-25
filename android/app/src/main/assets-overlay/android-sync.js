@@ -26,7 +26,17 @@ function syncPanel(){
 }
 function place(){
   document.querySelector('#androidSyncPanel')?.remove();
-  if(page==='data') main.querySelector('.stack')?.prepend(syncPanel());
+  if(page==='data') {
+    main.querySelector('.stack')?.prepend(syncPanel());
+    const label=main.querySelector('#workouts')?.closest('label');
+    if(label){
+      const native=document.createElement('button');
+      native.type='button';native.className='filebutton';native.style.marginTop='12px';
+      native.textContent='Choose TrainingPeaks CSV';
+      native.onclick=()=>AndroidSync.chooseTrainingPeaksCsv();
+      label.replaceWith(native);
+    }
+  }
   const badge=document.querySelector('#nativeSyncButton');
   if(badge)badge.textContent=syncStatus.busy?'Syncing…':'Sync';
 }
@@ -38,6 +48,29 @@ document.addEventListener('click',e=>{
   if(e.target.closest('#backup')){e.preventDefault();e.stopImmediatePropagation();AndroidSync.backup(JSON.stringify(state,null,2));}
   if(e.target.closest('.circuit-link')){e.preventDefault();e.stopImmediatePropagation();AndroidSync.circuit();}
 },true);
+window.finishNativeTrainingPeaksImport=function(){
+  try {
+    if(loadError)throw Error('Restore a valid backup first');
+    const length=AndroidSync.trainingPeaksCsvLength(),name=AndroidSync.trainingPeaksCsvName();
+    if(!length)throw Error('No CSV received');
+    const chunks=[];
+    for(let offset=0;offset<length;offset+=32768){
+      const chunk=AndroidSync.trainingPeaksCsvChunk(offset);
+      if(!chunk)throw Error('CSV read interrupted');
+      chunks.push(chunk);
+    }
+    const text=chunks.join('');
+    if(text.length!==length)throw Error('CSV read interrupted');
+    const parsed=C.workouts(text),next=structuredClone(state);
+    if(!parsed.out.length)throw Error('No valid workout summary rows found');
+    const result=C.mergeWorkouts(next.workouts,parsed.out);
+    next.workouts=result.out;
+    const message=result.added+' added · '+result.updated+' updated · '+result.duplicates+' skipped · '+parsed.bad+' invalid'+(result.ambiguous?' · '+result.ambiguous+' ambiguous retained':'');
+    next.imports.push({name,at:new Date().toISOString(),message});
+    if(save(next))toast('TrainingPeaks: '+message);
+  }catch(e){toast('TrainingPeaks import failed: '+e.message)}
+  finally { AndroidSync.clearTrainingPeaksCsv(); }
+};
 window.refreshAndroidSync=function(){
   try{
     const s=JSON.parse(AndroidSync.getSnapshot()), status=JSON.stringify([s.busy,s.garminLast,s.healthLast,s.garminConnected,s.healthConnected,s.auto,s.garminMessage,s.healthMessage]);
