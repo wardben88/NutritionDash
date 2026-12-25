@@ -37,6 +37,7 @@ function place(){
       label.replaceWith(native);
     }
   }
+  if(typeof refreshNativeReminders==='function')refreshNativeReminders(syncStatus);
   const badge=document.querySelector('#nativeSyncButton');
   if(badge){badge.classList.toggle('syncing',!!syncStatus.busy);badge.setAttribute('aria-label',syncStatus.busy?'Sync in progress · open sync settings':'Open sync settings');badge.title=syncStatus.busy?'Syncing…':'Sync settings';}
 }

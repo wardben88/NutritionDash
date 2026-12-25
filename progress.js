@@ -95,6 +95,101 @@ function freshness(state,end){
  ['Nutrition (complete days)',latest(state.nutrition.filter(r=>r.complete),end),7]
  ].map(([name,day,maxAge])=>({name,day,age:age(day,end),kind:!day?'neutral':age(day,end)>maxAge?'caution':'good'}));
 }
-const api={WEIGHT_GOAL,LOSS_RATE,age,latest,effectiveWorkouts,training,weightRecords,weight,overall,freshness};
+// V5.3: read-only, coverage-aware summaries. No new stored schema.
+const finite=v=>typeof v==='number'&&Number.isFinite(v);
+function recovery(days,activity,end){
+ const specs=[
+  {key:'sleepHours',label:'Sleep duration',unit:'h',threshold:1,direction:-1,digits:1},
+  {key:'restingHr',label:'Resting heart rate',unit:'bpm',threshold:5,direction:1,digits:0},
+  {key:'load',label:'Garmin acute training load',unit:'',threshold:.3,direction:1,digits:0,relative:true}
+ ];
+ const byDate=new Map();
+ for(const row of days)if(C.iso(row.date)&&row.date<=end)byDate.set(row.date,{...byDate.get(row.date),...row});
+ const unique=[...byDate.values()];
+ const signals=specs.map(spec=>{
+  const a=windowRows(unique,end,3).filter(r=>finite(r[spec.key])&&r[spec.key]>0),b=windowRows(unique,end,28,3).filter(r=>finite(r[spec.key])&&r[spec.key]>0);
+  const last=latest(a,end),current=a.length?avg(a.map(r=>r[spec.key])):null,baseline=b.length?avg(b.map(r=>r[spec.key])):null;
+  const usable=a.length>=2&&b.length>=7&&last!==null&&age(last,end)<=2&&baseline>0;
+  const delta=usable?current-baseline:null;
+  return {...spec,current,baseline,counts:[a.length,b.length],last,usable,flag:usable&&delta*spec.direction>=(spec.relative?baseline*spec.threshold:spec.threshold)};
+ });
+ // If acute load is absent, show recorded duration, never call it physiological load.
+ const load=signals[2];
+ if(!load.usable){
+  const rows=activity.filter(r=>C.iso(r.date)&&finite(r.hours)&&r.hours>0&&r.type!=='Day Off');
+  const weekly=[1,8,15,22].map(offset=>windowRows(rows,end,7,offset));
+  const hours=weekly.map(rs=>rs.length?rs.reduce((a,r)=>a+r.hours,0):null);
+  const past=hours.slice(1).filter(finite),current=hours[0],baseline=past.length>=2?avg(past):null;
+  const usable=finite(current)&&finite(baseline)&&baseline>0;
+  signals[2]={key:'duration',label:'Recorded training volume',unit:'h',digits:1,current,baseline,counts:[weekly[0].length,past.length],usable,flag:usable&&current>=baseline*1.3,relative:true,threshold:.3,direction:1};
+ }
+ const wellness=signals.slice(0,2),flags=signals.filter(s=>s.flag);
+ const kind=flags.length?'caution':wellness.every(s=>s.usable)?'good':'neutral';
+ const text=kind==='caution'?'Review recent changes':kind==='good'?'Near personal baseline':'More wellness data needed';
+ const readiness=unique.filter(r=>finite(r.readiness)&&age(r.date,end)<=2).sort((a,b)=>b.date.localeCompare(a.date))[0]||null;
+ return {kind,label:text,signals,readiness:readiness?{date:readiness.date,value:readiness.readiness}:null,
+  reason:flags.length?flags.map(x=>x.label+(x.direction<0?' below':' above')+' baseline').join(' · '):kind==='good'?'Recent sleep and resting heart rate are near your recorded baseline.':'At least 2 of the last 3 days and 7 earlier readings per wellness metric are needed.'};
+}
+function weeklyReview(tp,activity,weights,end){
+ const rows=activity.filter(r=>C.iso(r.date)&&finite(r.hours)&&r.hours>0&&r.type!=='Day Off');
+ const periods=[1,8].map(offset=>{
+  const a=windowRows(rows,end,7,offset),w=windowRows(weights,end,7,offset).filter(r=>finite(r.kg)&&r.kg>0);
+  const days=new Map(w.map(r=>[r.date,r.kg]));
+  const plan=windowRows(tp,end,7,offset).filter(r=>r.type!=='Day Off'&&finite(r.planned)&&r.planned>0);
+  const planHours=plan.reduce((a,r)=>a+r.planned,0);
+  return {start:C.fromDay(C.day(end)-offset-6),end:C.fromDay(C.day(end)-offset),hours:a.length?a.reduce((s,r)=>s+r.hours,0):null,
+   sessions:a.length||null,weight:days.size>=3?avg([...days.values()]):null,weightCount:days.size,
+   adherence:plan.length>=3&&planHours>0?plan.reduce((s,r)=>s+Math.min(r.planned,finite(r.hours)&&r.hours>0?r.hours:0),0)/planHours:null,
+   sports:SPORTS.map(s=>{const rs=a.filter(r=>r.type===s);return {sport:s,hours:rs.length?rs.reduce((sum,r)=>sum+r.hours,0):null,sessions:rs.length||null}})};
+ });
+ const [current,prior]=periods,delta=k=>finite(current[k])&&finite(prior[k])?current[k]-prior[k]:null;
+ return {current,prior,change:{hours:delta('hours'),sessions:delta('sessions'),weight:delta('weight'),adherence:delta('adherence')}};
+}
+function bestSessions(activity,end){
+ const valid=activity.filter(r=>C.iso(r.date)&&r.date<=end&&finite(r.hours)&&r.hours>0);
+ const definitions=[
+  {sport:'Swim',label:'Fastest swim average',qualifier:'500 m or longer',kind:'pace',unit:'/100 m',value:r=>r.distance>=500?r.hours*3600*100/r.distance:null,min:36,max:1440,asc:true},
+  {sport:'Bike',label:'Highest bike average power',qualifier:'20 min or longer',kind:'power',unit:'W',value:r=>r.hours>=1/3?r.power:null,min:1,max:1000,asc:false},
+  {sport:'Run',label:'Fastest run average',qualifier:'5 km or longer',kind:'pace',unit:'/km',value:r=>r.distance>=5000?r.hours*3600*1000/r.distance:null,min:120,max:3600,asc:true}
+ ];
+ return definitions.map(d=>{
+  const records=valid.filter(r=>r.type===d.sport).map(r=>({date:r.date,title:r.title,distance:r.distance,hours:r.hours,value:d.value(r)}))
+   .filter(r=>finite(r.value)&&r.value>=d.min&&r.value<=d.max).sort((a,b)=>(d.asc?a.value-b.value:b.value-a.value)||a.date.localeCompare(b.date));
+  const best=records[0]||null,prior=best?records.filter(r=>C.day(r.date)<C.day(end)-6)[0]||null:null;
+  return {sport:d.sport,label:d.label,qualifier:d.qualifier,kind:d.kind,unit:d.unit,best,prior,count:records.length,newBest:!!(best&&prior&&age(best.date,end)<=6&&(d.asc?best.value<prior.value:best.value>prior.value))};
+ });
+}
+function raceEvidence(result,end){
+ const legs=result.legs.map(l=>{
+  const ageDays=age(l.sessionDate,end),coverage=l.km>0?l.longest/l.km:0,available=l.available||0;
+  const kind=l.minutes===null?'neutral':available<2||coverage<1/3||ageDays===null||ageDays>28?'caution':available>=3&&coverage>=.5&&ageDays<=14?'good':'moderate';
+  return {sport:l.sport,kind,coverage,age:ageDays,available,source:l.source,label:kind==='neutral'?'No usable data':kind==='caution'?'Limited evidence':kind==='good'?'Stronger evidence':'Moderate evidence'};
+ });
+ const kind=legs.some(l=>l.kind==='neutral')?'neutral':legs.some(l=>l.kind==='caution')?'caution':legs.every(l=>l.kind==='good')?'good':'moderate';
+ return {kind,label:kind==='neutral'?'Incomplete evidence':kind==='caution'?'Limited confidence':kind==='good'?'Stronger evidence':'Moderate confidence',legs};
+}
+function reminders(state,end,native=null,now=Date.now()){
+ const items=[],add=(name,message,target='data')=>items.push({name,message,target});
+ const records=freshness(state,end);
+ const data=(name)=>records.find(r=>r.name===name);
+ const outdated=(r,max=7)=>!r?.day||r.age>max;
+ const weight=data('Weight'),bf=data('RENPHO body fat'),tp=data('TrainingPeaks (completed)');
+ if(outdated(tp))add('TrainingPeaks',tp.day?'Latest completed plan record is '+tp.age+' days old.':'Import completed and planned workouts.','data');
+ if(outdated(weight)||outdated(bf))add('RENPHO / weight','Recent '+(outdated(weight)&&outdated(bf)?'weight and body-fat records are missing':outdated(weight)?'weight records are missing':'RENPHO body-fat records are missing')+'. Check scale or Health Connect.');
+ const wellness=latest((state.garminDays||[]).filter(r=>r.sleepHours>0||r.restingHr>0),end);
+ if(!wellness||age(wellness,end)>3)add('Garmin wellness','Recent sleep or resting heart rate is missing.','garmin');
+ const food=data('Nutrition (complete days)');
+ if(state.nutrition.length&&outdated(food))add('Nutrition','No recently confirmed complete diary day.','nutrition');
+ if(native){
+  for(const [prefix,label] of [['garmin','Garmin sync'],['health','Health Connect sync']]){
+   if(!native[prefix+'Connected'])continue;
+   const last=Date.parse(native[prefix+'Last']),elapsed=Number.isFinite(last)?now-last:null;
+   if(!native.busy&&(elapsed===null||elapsed>24*3600000))add(label,elapsed===null?'No successful sync reported yet.':'Last successful sync was over 24 hours ago.');
+  }
+  if(!native.auto&&(native.garminConnected||native.healthConnected))add('Background sync','Automatic syncing is paused. Enable it in Sync settings.');
+ }
+ return items;
+}
+const api={WEIGHT_GOAL,LOSS_RATE,age,latest,effectiveWorkouts,training,weightRecords,weight,overall,freshness,recovery,weeklyReview,bestSessions,raceEvidence,reminders};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.Progress=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
