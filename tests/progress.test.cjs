@@ -41,7 +41,7 @@ test('fast loss and below-goal weight are not rewarded',()=>{
 test('freshness distinguishes stale, missing, current and incomplete data',()=>{
  const s=C.blank();s.workouts=[workout(10)];s.weights=[{date:d(1),kg:90}];s.nutrition=[{date:d(1),complete:false}];
  const f=P.freshness(s,end);
- assert.equal(f[0].kind,'caution');assert.equal(f[2].kind,'good');assert.equal(f[4].kind,'neutral');
+ assert.equal(f[0].kind,'caution');assert.equal(f[2].kind,'good');assert.equal(f.find(x=>x.name==='Nutrition (complete days)').kind,'neutral');
 });
 test('calculations are read only',()=>{
  const rows=weigh(),curr=JSON.stringify(rows);

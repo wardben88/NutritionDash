@@ -50,6 +50,16 @@ function training(tp,activity,end){
   status('caution','Overall duration is on track, but a discipline is below its logged plan.'):overall;
  return {...result,plan,latestDate,tpDate,fresh,hours,disciplines};
 }
+// Preserve separate raw histories; select a single weight per date for trend calculations.
+function weightRecords(state){
+ const map=new Map(state.scans.map(r=>[r.date,{date:r.date,kg:r.kg,source:'Tanita scan'}]));
+ for(const w of state.weights)map.set(w.date,w);
+ for(const r of state.renphoWeights||[]){
+  const old=map.get(r.date);
+  if(!old||old.source==='Health Connect'||old.source==='Tanita scan')map.set(r.date,r);
+ }
+ return [...map.values()].sort((a,b)=>a.date.localeCompare(b.date));
+}
 function weight(rows,end,goal=WEIGHT_GOAL,rate=LOSS_RATE){
  const byDate=new Map();
  for(const r of rows)if(C.iso(r.date)&&r.date<=end&&Number.isFinite(r.kg)&&r.kg>0)byDate.set(r.date,r);
@@ -79,11 +89,12 @@ function freshness(state,end){
  return [
  ['TrainingPeaks (completed)',latest(state.workouts.filter(r=>r.hours>0),end),7],
  ['Garmin (activity / wellness)',latest([...(state.garminActivities||[]),...(state.garminDays||[])],end),7],
- ['Weight',latest([...state.weights,...state.scans],end),7],
+ ['Weight',latest(weightRecords(state),end),7],
+ ['RENPHO body fat',latest(state.renphoBodyFat||[],end),7],
  ['Tanita scan',latest(state.scans,end),35],
  ['Nutrition (complete days)',latest(state.nutrition.filter(r=>r.complete),end),7]
  ].map(([name,day,maxAge])=>({name,day,age:age(day,end),kind:!day?'neutral':age(day,end)>maxAge?'caution':'good'}));
 }
-const api={WEIGHT_GOAL,LOSS_RATE,age,latest,effectiveWorkouts,training,weight,overall,freshness};
+const api={WEIGHT_GOAL,LOSS_RATE,age,latest,effectiveWorkouts,training,weightRecords,weight,overall,freshness};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.Progress=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

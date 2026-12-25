@@ -33,3 +33,15 @@ test('seeded legacy storage produces goal status and existing pages stay readabl
  assert.equal(app.writes(),0);
  assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(state)',app.context)).weights,b.weights);
 });
+test('RENPHO body readings appear separately from historical Tanita estimates',()=>{
+ const C=require('../core.js'),b=C.blank();
+ const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const at=day+'T00:00:00Z',source='RENPHO · Health Connect';
+ b.renphoWeights=[{date:day,kg:86.4,at,source}];
+ b.renphoBodyFat=[{date:day,fat:18.2,at,source}];
+ b.scans=[{date:day,kg:88,fat:20,source:'Tanita scan'}];
+ const app=boot(JSON.stringify(b));
+ assert.match(app.main.innerHTML,/RENPHO body fat/);assert.match(app.main.innerHTML,/18\.2%/);
+ app.go('body');assert.match(app.main.innerHTML,/RENPHO · home scale/);assert.match(app.main.innerHTML,/renphoFatChart/);assert.match(app.main.innerHTML,/Tanita body fat/);assert.match(app.main.innerHTML,/Optional Tanita scan/);
+ assert.equal(app.writes(),0);
+});
