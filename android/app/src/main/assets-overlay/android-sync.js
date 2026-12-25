@@ -38,12 +38,12 @@ function place(){
     }
   }
   const badge=document.querySelector('#nativeSyncButton');
-  if(badge)badge.textContent=syncStatus.busy?'Syncing…':'Sync';
+  if(badge){badge.classList.toggle('syncing',!!syncStatus.busy);badge.setAttribute('aria-label',syncStatus.busy?'Sync in progress · open sync settings':'Open sync settings');badge.title=syncStatus.busy?'Syncing…':'Sync settings';}
 }
 const formerRender=render;
 render=function(){formerRender();place()};
-const btn=document.createElement('button');btn.id='nativeSyncButton';btn.className='subtle';btn.textContent='Sync';
-btn.onclick=()=>go('data');document.querySelector('.dashboard-actions')?.prepend(btn);
+const btn=document.querySelector('#nativeSyncButton');
+if(btn){btn.hidden=false;btn.onclick=()=>{go('data');document.querySelector('#androidSyncPanel')?.scrollIntoView({block:'start'});};}
 document.addEventListener('click',e=>{
   if(e.target.closest('#backup')){e.preventDefault();e.stopImmediatePropagation();AndroidSync.backup(JSON.stringify(state,null,2));}
   if(e.target.closest('.circuit-link')){e.preventDefault();e.stopImmediatePropagation();AndroidSync.circuit();}

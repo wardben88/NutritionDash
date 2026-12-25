@@ -1,4 +1,4 @@
-name: Fitness Dashboard Android V5.1
+name: Fitness Dashboard Android V5.2
 on:
   push:
     branches: [android-auto-sync-v4]
@@ -34,7 +34,7 @@ jobs:
       - name: Publish APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Fitness-Dashboard-V5.1
+          name: Fitness-Dashboard-V5.2
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - name: Publish SDK signing tool for local signing

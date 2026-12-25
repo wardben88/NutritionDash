@@ -67,10 +67,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store=SyncStore(this)
-        window.statusBarColor=Color.rgb(238,236,232)
-        window.navigationBarColor=Color.rgb(238,236,232)
+        window.statusBarColor=Color.rgb(18,21,29)
+        window.navigationBarColor=Color.rgb(18,21,29)
         web=WebView(this)
-        web.setBackgroundColor(Color.rgb(238,236,232))
+        web.setBackgroundColor(Color.rgb(18,21,29))
         web.layoutParams=ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT)
         web.setOnApplyWindowInsetsListener { v,insets ->
             val bars=insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
