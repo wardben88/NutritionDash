@@ -1,16 +1,16 @@
 (function(root){
 "use strict";
 const exercises=[
-{n:"Bicep curls",target:"10 reps",gear:"Kettlebell + band",type:["Kettlebell","Band"],area:"Arms",steps:["Stand tall with feet hip-width apart and hold the kettlebell and band securely with palms facing forward.","Keeping your elbows close to your ribs, curl the resistance toward your shoulders.","Lower slowly until your arms are nearly straight."],tip:"Keep your torso still. Use a kettlebell or band alone if the combined resistance is too challenging."},
-{n:"Resistance band reverse flyes",target:"10 reps",gear:"Resistance band",type:["Band"],area:"Upper back",steps:["Stand tall and hold the band in front of your chest with hands slightly wider than shoulder-width.","With a soft bend in your elbows, pull the band apart until your arms open out to the sides.","Return slowly, keeping your shoulders relaxed."],tip:"Use a light band and avoid shrugging or arching your back."},
+{n:"Kettlebell bicep curls",target:"10 reps",gear:"Kettlebell",type:["Kettlebell"],area:"Arms",steps:["Stand tall and hold the kettlebell by its horns in both hands, arms down in front of you.","Keep your elbows close to your ribs and curl the bell toward your chest.","Lower slowly to the starting position."],tip:"Keep wrists neutral and avoid swinging your torso. Use a manageable weight."},
+{n:"Prone T raises",target:"10 reps",gear:"Bodyweight",type:["Bodyweight"],area:"Upper back",steps:["Lie face-down with arms extended out to the sides in a T, thumbs pointing up.","Gently draw your shoulder blades together and lift both arms a short distance off the floor.","Pause briefly, then lower slowly."],tip:"Keep your neck neutral and avoid lifting or arching your lower back. This is a lighter alternative to banded reverse flyes."},
 {n:"Kettlebell side bends",target:"10 reps per side",gear:"Kettlebell",type:["Kettlebell"],area:"Core",side:true,steps:["Stand with feet hip-width apart and hold a kettlebell in one hand at your side.","Bend gently toward the weighted side without rotating or leaning forward.","Return to upright under control, then repeat on the other side."],tip:"Stay within a comfortable range; don't force the stretch."},
 {n:"Single-arm farmer’s walk",target:"30–40 m per side",gear:"Kettlebell",type:["Kettlebell"],area:"Core · Grip",side:true,distance:true,steps:["Hold a kettlebell at one side, with your other arm relaxed.","Walk 30–40 metres with tall posture and level shoulders.","Set the kettlebell down safely, swap hands and repeat."],tip:"Use a clear, level walking area. Avoid leaning toward or away from the weight."},
-{n:"Banded glute kickbacks",target:"12 reps per side",gear:"Resistance band",type:["Band"],area:"Glutes",side:true,steps:["Place a loop band around your legs or use a securely anchored ankle band. Hold a stable support if needed.","Shift your weight onto one leg and extend the other leg backwards, keeping your pelvis level.","Return slowly. Repeat on the other side."],tip:"Move from the hip rather than extending your lower back."},
-{n:"Banded hip abductions",target:"12 reps per side",gear:"Resistance band",type:["Band"],area:"Glutes · Hips",side:true,steps:["Place a loop band around your thighs or ankles and stand tall with support nearby.","Move your working leg out to the side, toes pointing forward and pelvis level.","Control the return and repeat on the other side."],tip:"Choose a band that lets you move smoothly without leaning your torso."},
-{n:"Single-arm banded chest flyes",target:"10 reps per side",gear:"Resistance band",type:["Band"],area:"Chest",side:true,steps:["Anchor a resistance band securely at chest height behind you. Stand in a stable staggered stance.","Start with your arm out to the side, elbow softly bent. Sweep your hand across your chest.","Return under control and repeat on the opposite arm."],tip:"Keep a soft elbow and avoid stretching the shoulder past a comfortable range."},
-{n:"Pallof press with circular motions",target:"6 reps per side",gear:"Resistance band",type:["Band"],area:"Core",side:true,steps:["Anchor the band at chest height. Stand sideways to the anchor, holding the band in both hands at your sternum.","Press your hands away from your chest, keeping your trunk facing forward.","Draw a small controlled circle, return to centre and repeat on each side."],tip:"Resist the band's pull without twisting. Make circles smaller if needed."},
-{n:"Single-arm banded row",target:"10 reps per side",gear:"Resistance band",type:["Band"],area:"Back",side:true,steps:["Secure the band in front of you at approximately chest height. Stand in a stable stance.","Pull your elbow backward toward your ribs, keeping your shoulder down.","Extend your arm slowly, then repeat with the other arm."],tip:"Keep your torso steady and don't jerk the band."},
-{n:"Rotational banded punches",target:"10 reps per side",gear:"Resistance band",type:["Band"],area:"Core · Shoulders",side:true,steps:["Anchor the band securely behind you at chest height and hold it in one hand.","Adopt a staggered stance; gently rotate through your hips and torso as you press your fist forward.","Return smoothly, then switch sides."],tip:"Use light resistance and controlled motion rather than ballistic punches."},
+{n:"Quadruped glute kickbacks",target:"12 reps per side",gear:"Bodyweight",type:["Bodyweight"],area:"Glutes",side:true,steps:["Start on your hands and knees with hands below shoulders and knees below hips.","Keeping one knee bent, lift that thigh backward until it is roughly in line with your torso.","Lower slowly and repeat on the other leg."],tip:"Keep the pelvis level and ribs down. Move at the hip, not the lower back."},
+{n:"Side-lying hip abductions",target:"12 reps per side",gear:"Bodyweight",type:["Bodyweight"],area:"Glutes · Hips",side:true,steps:["Lie on your side with hips stacked, bottom knee bent for support and top leg straight.","Raise the top leg slowly, keeping your toes pointing forward and pelvis still.","Lower under control and repeat on your other side."],tip:"Raise only as far as you can without rolling your hips backward."},
+{n:"Single-arm kettlebell floor press",target:"10 reps per side",gear:"Kettlebell",type:["Kettlebell"],area:"Chest",side:true,steps:["Lie on your back with knees bent and feet flat. Hold the bell securely above your chest with one hand.","Lower until your upper arm gently touches the floor, elbow angled slightly away from your torso.","Press back up without twisting your trunk. Switch arms after your reps."],tip:"Use a weight you can control and keep your wrist straight. The press targets the chest with help from the triceps and shoulders."},
+{n:"Plank shoulder taps",target:"6 reps per side",gear:"Bodyweight",type:["Bodyweight"],area:"Core",side:true,steps:["Start in a high plank with hands beneath shoulders and feet slightly wider than hip-width.","Lift one hand and gently tap the opposite shoulder without allowing your hips to rotate.","Return your hand to the floor and alternate sides."],tip:"Widen your feet or use a stable elevated surface to make it easier. Resist twisting, as in a Pallof press."},
+{n:"Single-arm kettlebell row",target:"10 reps per side",gear:"Kettlebell",type:["Kettlebell"],area:"Back",side:true,steps:["Stand in a staggered stance, hinge at your hips and brace your free hand on your front thigh.","Let the kettlebell hang from your other arm, then pull your elbow back toward your ribs.","Lower under control and repeat on the opposite side."],tip:"Keep your spine neutral and hips square. Avoid shrugging or twisting to lift the bell."},
+{n:"Controlled rotational punches",target:"10 reps per side",gear:"Bodyweight",type:["Bodyweight"],area:"Core · Shoulders",side:true,steps:["Stand in a stable staggered stance, hands near your chest.","Gently pivot through the hips and rear foot while reaching one fist forward at chest height.","Return under control, then repeat on the opposite side."],tip:"Keep the punches smooth and unweighted, without locking your elbow. This retains the movement pattern but is lighter than the band version."},
 {n:"Half-kneeling kettlebell press",target:"8–10 reps per side",gear:"Kettlebell",type:["Kettlebell"],area:"Shoulders · Core",side:true,steps:["Kneel on one knee with the other foot planted. Hold a kettlebell near your shoulder.","Brace gently and press upward while keeping your ribs over your pelvis.","Lower the bell under control and repeat on the other side."],tip:"Use padding under your knee. Select a weight you can press without arching your back."},
 {n:"Kettlebell woodchoppers",target:"8–10 reps per side",gear:"Kettlebell",type:["Kettlebell"],area:"Core",side:true,steps:["Hold a light kettlebell with both hands and stand with feet apart.","Move the kettlebell diagonally from one hip toward the opposite shoulder, rotating gently through your hips.","Reverse the motion slowly and repeat on each side."],tip:"Use a comfortable range and avoid twisting a fixed lower back."},
 {n:"Push-ups with mountain climbers",target:"20 reps",gear:"Bodyweight",type:["Bodyweight"],area:"Chest · Core",steps:["Start in a high plank with hands beneath your shoulders.","Lower and press back up in a controlled push-up.","Return to plank, then drive your knees toward your chest one at a time. Repeat."],tip:"The source lists 20 reps without defining the combination count. Use a consistent count and scale as needed. An incline push-up is a useful modification."},
@@ -19,6 +19,7 @@ const exercises=[
 {n:"Back extension with rotation",target:"8 reps per side",gear:"Bodyweight",type:["Bodyweight"],area:"Back · Core",side:true,steps:["Lie face-down with your hands near your temples and feet on the floor.","Lift your upper chest slightly and gently turn toward one side, moving within a comfortable range.","Return to centre, lower and repeat on the other side."],tip:"Keep the movement small and controlled; skip rotation if it's uncomfortable."},
 {n:"Cross-body dead bug with punch",target:"10 reps per side",gear:"Bodyweight",type:["Bodyweight"],area:"Core",side:true,steps:["Lie on your back with knees above hips and arms reaching upward.","Slowly extend one leg while reaching or punching the opposite arm forward across your body.","Return to centre and alternate, keeping your trunk steady."],tip:"Keep your lower back gently against the floor. Bend the working knee or shorten the reach if needed."}
 ];
+const legacyNames={"0": "Bicep curls", "1": "Resistance band reverse flyes", "4": "Banded glute kickbacks", "5": "Banded hip abductions", "6": "Single-arm banded chest flyes", "7": "Pallof press with circular motions", "8": "Single-arm banded row", "9": "Rotational banded punches"};
 const MAX_SECS=604800, defaults={rounds:1,rest:30,roundRest:60};
 const int=(v,lo,hi)=>Number.isInteger(v)&&v>=lo&&v<=hi;
 const esc=x=>String(x??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -33,16 +34,25 @@ function validDraft(d){
  !['exercise','rest'].includes(d.phase)||!Array.isArray(d.logs)||d.logs.length!==cursor(d)+(d.phase==='rest'?1:0)||
  !int(d.reps,0,999)||!int(d.repsOther,0,999)||!['left','right'].includes(d.side)||typeof d.load!=='string'||d.load.length>120)return false;
  if(d.phase==='rest'&&(!int(d.deadline,0,8640000000000000)||!int(d.restDuration,1,MAX_SECS)||!(d.paused===null||int(d.paused,0,MAX_SECS))||cursor(d)>=total(d)-1))return false;
- return d.logs.every((l,i)=>l&&l.round===Math.floor(i/17)+1&&l.exercise===exercises[i%17].n&&l.target===exercises[i%17].target&&typeof l.done==='boolean'&&typeof l.resistance==='string'&&l.resistance.length<=120&&int(l.reps,0,999)&&(l.repsOther===null||int(l.repsOther,0,999)));
+ return d.logs.every((l,i)=>l&&l.round===Math.floor(i/17)+1&&(l.exercise===exercises[i%17].n||(legacyNames[i%17]!==undefined&&l.exercise===legacyNames[i%17]))&&l.target===exercises[i%17].target&&typeof l.done==='boolean'&&typeof l.resistance==='string'&&l.resistance.length<=120&&int(l.reps,0,999)&&(l.repsOther===null||int(l.repsOther,0,999)));
 }
 function validateState(s){
  if(s.circuitConfig!==undefined&&!validConfig(s.circuitConfig))throw Error('Invalid Circuit 17 settings');
- if(s.circuitDraft!=null&&!validDraft(s.circuitDraft))throw Error('Invalid Circuit 17 workout draft');
+ if(s.circuitDraft!=null){
+  if(!validDraft(s.circuitDraft))throw Error('Invalid Circuit 17 workout draft');
+  const d=s.circuitDraft;
+  if(d.plan!==2){
+   // Preserve recorded movements. Unrecorded counters for a changed movement
+   // cannot safely carry over to its replacement.
+   const changed=d.phase==='exercise'&&legacyNames[d.index]!==undefined;
+   s.circuitDraft={...d,plan:2,...(changed?{reps:0,repsOther:0,side:'left',load:'',updatedMovement:true}:{})};
+  }
+ }
  return s;
 }
 function start(s,ms=Date.now()){
  if(s.circuitDraft)throw Error('Resume or finish the existing workout first');
- const d={start:ms,settings:config(s),round:1,index:0,phase:'exercise',logs:[],reps:0,repsOther:0,side:'left',load:''};
+ const d={plan:2,start:ms,settings:config(s),round:1,index:0,phase:'exercise',logs:[],reps:0,repsOther:0,side:'left',load:''};
  return {...s,circuitDraft:d};
 }
 const elapsed=(d,ms=Date.now())=>Math.min(MAX_SECS,Math.max(0,Math.floor((ms-d.start)/1000)));
@@ -50,7 +60,7 @@ const remaining=(d,ms=Date.now())=>d.paused??Math.min(MAX_SECS,Math.max(0,Math.c
 function advance(d){
  const pos=cursor(d)+1;
  if(pos>=total(d))throw Error('Workout already complete');
- return {...d,round:Math.floor(pos/17)+1,index:pos%17,phase:'exercise',reps:0,repsOther:0,side:'left',load:'',deadline:null,paused:null,restDuration:null};
+ return {...d,round:Math.floor(pos/17)+1,index:pos%17,updatedMovement:false,phase:'exercise',reps:0,repsOther:0,side:'left',load:'',deadline:null,paused:null,restDuration:null};
 }
 function finish(s,d,ms,Core){
  if(!d.logs.length)throw Error('Record at least one movement before saving');
@@ -62,7 +72,7 @@ function finish(s,d,ms,Core){
 function action(s,a,arg,ms,Core){
  if(a==='start')return start(s,ms);
  if(a==='config'){if(s.circuitDraft)throw Error('Finish your current workout before adjusting setup');if(!validConfig(arg))throw Error('Invalid settings');return {...s,circuitConfig:arg}}
- const old=s.circuitDraft;if(!validDraft(old))throw Error('No active workout');
+ const old=validateState({...s}).circuitDraft;if(!validDraft(old))throw Error('No active workout');
  let d={...old,logs:[...old.logs]};
  if(a==='discard')return {...s,circuitDraft:null};
  if(a==='finish')return finish(s,d,ms,Core);
@@ -90,10 +100,10 @@ const timer=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 const duration=s=>Math.floor(s/60)+'m '+String(s%60).padStart(2,'0')+'s';
 const media=(e,i,small=false)=>'<img class="'+(small?'c17-thumb':'c17-demo')+'" src="./circuit/exercises/'+String(i+1).padStart(2,'0')+'.webp" alt="'+esc(e.n)+' illustrated start and movement poses" '+(small?'loading="lazy"':'')+' decoding="async">';
 const btn=(label,a,cls='subtle',arg='')=>'<button type="button" class="'+cls+'" data-c17="'+a+'"'+(arg!==''?' data-arg="'+esc(arg)+'"':'')+'>'+esc(label)+'</button>';
-const guide=e=>'<ol class="c17-steps">'+e.steps.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol><div class="c17-tip"><strong>Technique tip</strong><p>'+esc(e.tip)+'</p></div>'+(e.type.includes('Band')?'<p class="note">Check the band for damage and use a secure anchor.</p>':'');
+const guide=e=>'<ol class="c17-steps">'+e.steps.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol><div class="c17-tip"><strong>Technique tip</strong><p>'+esc(e.tip)+'</p></div>';
 let screen='home',query='',filter='All',selected=null,lastSaved=null;
 function list(s){
- return '<label>Search exercises<input id="c17Search" type="search" placeholder="Exercise, equipment, muscle group" value="'+esc(query)+'"></label><div class="c17-tabs">'+['All','Kettlebell','Band','Bodyweight'].map(f=>btn(f,'filter',f===filter?'c17-active':'subtle',f)).join('')+'</div><div id="c17Results">'+libraryResults()+'</div>';
+ return '<label>Search exercises<input id="c17Search" type="search" placeholder="Exercise, equipment, muscle group" value="'+esc(query)+'"></label><div class="c17-tabs">'+['All','Kettlebell','Bodyweight'].map(f=>btn(f,'filter',f===filter?'c17-active':'subtle',f)).join('')+'</div><div id="c17Results">'+libraryResults()+'</div>';
 }
 function libraryResults(){
  const q=query.trim().toLowerCase();const rows=exercises.map((e,i)=>({e,i})).filter(({e})=>(filter==='All'||e.type.includes(filter))&&(!q||(e.n+' '+e.gear+' '+e.area).toLowerCase().includes(q)));
@@ -106,7 +116,7 @@ function history(s){
 function lastLoad(s,name){const h=[...(s.circuitSessions||[])].sort((a,b)=>b.at.localeCompare(a.at));for(const x of h)for(const e of [...x.entries].reverse())if(e.done&&e.exercise===name&&e.resistance)return e.resistance;return ''}
 function home(s,Core,today){
  const c=config(s),d=s.circuitDraft,a=Core.circuitSummary(s.circuitSessions||[],today,7);
- return '<section class="hero c17-hero"><div><span class="eyebrow">STRENGTH · FULL BODY</span><h2>Ready to train?</h2><p>Kettlebell, band and bodyweight</p>'+btn(d?'Resume workout':'Start workout',d?'resume':'start','c17-start')+'</div><div class="count"><strong>17</strong><small>exercises per round</small></div></section>'+
+ return '<section class="hero c17-hero"><div><span class="eyebrow">STRENGTH · FULL BODY</span><h2>Ready to train?</h2><p>Kettlebell and bodyweight · no bands required</p>'+btn(d?'Resume workout':'Start workout',d?'resume':'start','c17-start')+'</div><div class="count"><strong>17</strong><small>exercises per round</small></div></section>'+
  '<div class="c17-mini-grid"><div class="card"><span class="label">Last 7 days</span><div class="value">'+a.sessions+' <small>sessions</small></div></div><div class="card"><span class="label">Recorded circuit time</span><div class="value">'+Math.round(a.seconds/60)+' <small>min</small></div></div></div>'+
  (d?'<section class="card"><h3>Workout in progress</h3><p>Round '+d.round+' of '+d.settings.rounds+' · '+d.logs.length+' movements recorded</p></section>':'<section class="card"><h3>Session setup</h3><div class="fields c17-setup"><label>Rounds<select id="c17Rounds">'+[1,2,3].map(x=>'<option '+(x===c.rounds?'selected':'')+'>'+x+'</option>').join('')+'</select></label><label>Exercise rest (s)<input id="c17Rest" type="number" min="0" max="180" step="15" value="'+c.rest+'"></label><label>Round rest (s)<input id="c17RoundRest" type="number" min="0" max="300" step="15" value="'+c.roundRest+'"></label></div><p class="note">Choose manageable resistance and rest as needed.</p></section>')+
  '<section class="card"><div class="row"><h3>Exercise sequence</h3>'+btn('All 17 exercises','screen','subtle','library')+'</div>'+exercises.slice(0,3).map((e,i)=>'<button class="c17-exercise-row" type="button" data-c17="detail" data-arg="'+i+'">'+media(e,i,true)+'<span><strong>'+esc(e.n)+'</strong><small>'+esc(e.target)+'</small></span></button>').join('')+'</section>';
@@ -117,16 +127,16 @@ function workout(s){
  const top='<div class="card c17-progress"><div class="row"><strong>Round '+d.round+' / '+d.settings.rounds+' · Exercise '+(d.index+1)+' / 17</strong><span id="c17Elapsed">'+timer(elapsed(d))+'</span></div><div class="meter" role="progressbar" aria-label="Recorded circuit movements" aria-valuemin="0" aria-valuemax="'+total(d)+'" aria-valuenow="'+d.logs.length+'"><i style="width:'+100*d.logs.length/total(d)+'%"></i></div><p class="note">'+d.logs.length+' of '+total(d)+' movements recorded</p></div>';
  const bottom='<div class="c17-actions">'+btn('Return to Circuit home','screen','subtle','home')+btn('End & save workout','end','subtle')+btn('Discard workout','discard-confirm','subtle')+'</div>';
  if(d.phase==='rest')return top+'<section class="card c17-rest"><h2>'+(d.index===16?'Round recovery':'Take a breather')+'</h2><div id="c17Timer" class="c17-timer" role="timer">'+timer(remaining(d))+'</div><p class="note">'+(d.paused!==null?'Timer paused':'Recovery time')+'</p><div class="c17-actions">'+btn(d.paused!==null?'Resume timer':'Pause timer','pause')+btn('+15 seconds','add-rest')+btn('Continue workout','next','c17-start')+'</div><p>Up next: <strong>'+esc(next.n)+'</strong></p></section>'+bottom;
- const prev=lastLoad(s,e.n),rep=d.side==='right'?d.repsOther:d.reps;
- return top+'<section class="card c17-current"><span class="eyebrow">Now training</span><h2>'+esc(e.n)+'</h2><p class="note">'+esc(e.gear)+' · '+esc(e.area)+'</p>'+media(e,d.index)+'<p class="note">AI-generated exercise illustration. Follow the technique cues.</p><div class="c17-rep"><div><span class="label">Target</span><strong>'+esc(e.target)+'</strong></div>'+(!e.distance?'<div><span class="label">'+(e.side?(d.side==='left'?'Left':'Right')+' side':'Rep counter')+'</span><div class="c17-counter">'+btn('−','rep','subtle',-1)+'<strong>'+rep+'</strong>'+btn('+','rep','subtle',1)+'</div>'+(e.side?btn('Switch side','side','subtle'):'')+'</div>':'')+'</div>'+
- '<label>Resistance used (optional)<input id="c17Load" maxlength="120" value="'+esc(d.load)+'" placeholder="'+esc(prev?'Last used: '+prev:'e.g. 8 kg or medium band')+'"></label>'+(prev&&!d.load?btn('Use last resistance','use-load','subtle',prev):'')+
+ const prev=e.gear==='Kettlebell'?lastLoad(s,e.n):'',rep=d.side==='right'?d.repsOther:d.reps;
+ return top+'<section class="card c17-current"><span class="eyebrow">Now training</span><h2>'+esc(e.n)+'</h2><p class="note">'+esc(e.gear)+' · '+esc(e.area)+'</p>'+(d.updatedMovement?'<p class="note">This movement was updated to a band-free alternative. Previous recorded movements remain in your workout; the current movement counters have been reset.</p>':'')+media(e,d.index)+'<p class="note">Exercise illustration. Follow the technique cues.</p><div class="c17-rep"><div><span class="label">Target</span><strong>'+esc(e.target)+'</strong></div>'+(!e.distance?'<div><span class="label">'+(e.side?(d.side==='left'?'Left':'Right')+' side':'Rep counter')+'</span><div class="c17-counter">'+btn('−','rep','subtle',-1)+'<strong>'+rep+'</strong>'+btn('+','rep','subtle',1)+'</div>'+(e.side?btn('Switch side','side','subtle'):'')+'</div>':'')+'</div>'+
+ '<label>Resistance used (optional)<input id="c17Load" maxlength="120" value="'+esc(d.load)+'" placeholder="'+esc(prev?'Last used: '+prev:(e.gear==='Bodyweight'?'Bodyweight':'e.g. 8 kg'))+'"></label>'+(prev&&!d.load?btn('Use last resistance','use-load','subtle',prev):'')+
  '<div class="c17-actions">'+btn('Skip exercise','skip')+btn('Exercise complete','done','c17-start')+'</div><details><summary>Technique cues</summary>'+guide(e)+'</details></section>'+(pos<total(d)-1?'<section class="card"><span class="label">Up next</span><strong> '+esc(next.n)+'</strong></section>':'')+bottom;
 }
 function view(s,Core,today){
  if(screen==='workout'&&!s.circuitDraft)screen='home';
  let content;
  if(screen==='library')content='<section class="card">'+list(s)+'</section>';
- else if(screen==='detail'&&int(selected,0,16)){const e=exercises[selected];content='<section class="card">'+btn('Exercise library','screen','subtle','library')+'<h2>'+esc(e.n)+'</h2><p class="note">'+esc(e.target)+' · '+esc(e.gear)+'</p>'+media(e,selected)+'<p class="note">AI-generated exercise illustration.</p>'+guide(e)+'</section>'}
+ else if(screen==='detail'&&int(selected,0,16)){const e=exercises[selected];content='<section class="card">'+btn('Exercise library','screen','subtle','library')+'<h2>'+esc(e.n)+'</h2><p class="note">'+esc(e.target)+' · '+esc(e.gear)+'</p>'+media(e,selected)+'<p class="note">Exercise illustration.</p>'+guide(e)+'</section>'}
  else if(screen==='history')content=history(s);
  else if(screen==='workout')content=workout(s);
  else if(screen==='complete'&&lastSaved){content='<section class="card c17-complete"><h2>Workout saved</h2><div class="goal-primary">'+lastSaved.entries.filter(e=>e.done).length+' <small>movements done</small></div><p>'+duration(lastSaved.seconds)+' · saved directly to Fitness Dashboard.</p><div class="c17-actions">'+btn('Workout overview','screen','c17-start','home')+btn('View history','screen','subtle','history')+'</div></section>'}

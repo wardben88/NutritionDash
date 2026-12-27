@@ -35,3 +35,35 @@ test('partial finish persists only logged movements; discard does not create ses
  const next=doIt(s,'start',null,at+3000);const discarded=doIt(next,'discard');assert.deepEqual(discarded.circuitSessions,s.circuitSessions);assert.equal(discarded.circuitDraft,null);
  assert.throws(()=>S.validateState({...next,circuitDraft:{...next.circuitDraft,index:99}}),/draft/);
 });
+
+test('all 17 movements need only a kettlebell or bodyweight, with original muscle groups and targets',()=>{
+ assert.equal(S.exercises.length,17);
+ assert.ok(S.exercises.every(e=>['Kettlebell','Bodyweight'].includes(e.gear)&&e.type.length===1&&e.type[0]===e.gear));
+ const expected={0:['Kettlebell bicep curls','Arms','10 reps'],1:['Prone T raises','Upper back','10 reps'],4:['Quadruped glute kickbacks','Glutes','12 reps per side'],5:['Side-lying hip abductions','Glutes · Hips','12 reps per side'],6:['Single-arm kettlebell floor press','Chest','10 reps per side'],7:['Plank shoulder taps','Core','6 reps per side'],8:['Single-arm kettlebell row','Back','10 reps per side'],9:['Controlled rotational punches','Core · Shoulders','10 reps per side']};
+ for(const [i,[n,area,target]] of Object.entries(expected))assert.deepEqual([S.exercises[i].n,S.exercises[i].area,S.exercises[i].target],[n,area,target]);
+ assert.match(S.view(C.blank(),C,'2026-12-27'),/no bands required/);
+});
+test('legacy workout draft preserves recorded band movements but resets an unfinished replacement',()=>{
+ let s=doIt(C.blank(),'config',{rounds:1,rest:0,roundRest:0});
+ s=doIt(s,'start');s=doIt(s,'load','8 kg and band');s=doIt(s,'rep',1);s=doIt(s,'done');
+ const d=s.circuitDraft;delete d.plan;d.logs[0].exercise='Bicep curls';d.load='medium band';d.reps=4;
+ const oldLogs=structuredClone(d.logs);
+ assert.ok(S.validDraft(d));S.validateState(s);
+ assert.deepEqual(s.circuitDraft.logs,oldLogs);assert.equal(s.circuitDraft.plan,2);
+ assert.equal(s.circuitDraft.load,'');assert.equal(s.circuitDraft.reps,0);assert.equal(s.circuitDraft.updatedMovement,true);
+ s=doIt(s,'done');s=doIt(s,'finish');
+ assert.equal(s.circuitSessions[0].entries[0].exercise,'Bicep curls');
+ assert.equal(s.circuitSessions[0].entries[0].resistance,'8 kg and band');
+ assert.equal(s.circuitSessions[0].entries[1].exercise,'Prone T raises');
+});
+test('legacy paused rest and completed workout history retain their original values',()=>{
+ let s=doIt(C.blank(),'start');s=doIt(s,'done');s=doIt(s,'pause');
+ delete s.circuitDraft.plan;s.circuitDraft.logs[0].exercise='Bicep curls';
+ const old=structuredClone(s.circuitDraft);
+ S.validateState(s);
+ assert.deepEqual(s.circuitDraft.logs,old.logs);assert.equal(s.circuitDraft.paused,old.paused);
+ s=doIt(s,'next');assert.equal(s.circuitDraft.index,1);assert.equal(s.circuitDraft.reps,0);
+ s=doIt(s,'done');s=doIt(s,'finish');
+ const hist=structuredClone(s.circuitSessions);S.validateState(C.validBackup(s));
+ assert.deepEqual(s.circuitSessions,hist);
+});
