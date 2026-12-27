@@ -101,14 +101,14 @@ test('V7 personalised cards, real date window and navigation preserve records',(
  for(const p of ['overview','training','nutrition','body','data','plan','strength','trainingHistory','insights','customize','garmin','trends','performance','race'])app.go(p);
  assert.equal(run('JSON.stringify(state)'),old);assert.equal(app.writes(),0);
 });
-test('V7.2 focused coach views retain fuel, diary, history and settings across navigation',()=>{
+test('V7.3 focused coach views retain fuel, diary, history and settings across navigation',()=>{
  const C=require('../core.js'),A=require('../coach.js'),s=C.blank(),d=new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),next=C.fromDay(C.day(d)+1);
  s.planDays=A.parsePlan('WorkoutDay,WorkoutType,Title,PlannedDuration,PlannedDistanceInMeters\n'+d+',Bike,Ride,1.5,45000\n'+next+',Run,Long run,2,18000',d,next).days;
  s.renphoWeights=[{date:d,kg:90,source:'RENPHO · Health Connect',at:d+'T00:00:00Z'}];
  const app=boot(JSON.stringify(s)),run=code=>vm.runInContext(code,app.context),click=dataset=>app.events.click[0]({target:{closest:()=>({dataset})}});
  app.go('nutrition');assert.match(app.main.innerHTML,/Adaptive nutrition coach/);assert.match(app.main.innerHTML,/30–60 <small>g carb\/h/);assert.match(app.main.innerHTML,/Fuel for the work ahead/);assert.match(app.main.innerHTML,/Weekly nutrition review/);
  assert.doesNotMatch(app.main.innerHTML,/nutritionCoachForm|nutritionChart|Daily log history|7-day weight average/);
- assert.match(app.main.innerHTML,/Set my daily targets/);click({nutritionDay:'1'});assert.match(app.main.innerHTML,/Tomorrow/);assert.match(app.main.innerHTML,/Long run/);assert.match(app.main.innerHTML,/Next 7 days/);assert.match(app.main.innerHTML,/Daily nutrition guide/);
+ assert.match(app.main.innerHTML,/Set up smart targets/);click({nutritionDay:'1'});assert.match(app.main.innerHTML,/Tomorrow/);assert.match(app.main.innerHTML,/Long run/);assert.match(app.main.innerHTML,/Next 7 days/);assert.match(app.main.innerHTML,/Daily nutrition guide/);
  click({nutritionView:'progress'});assert.match(app.main.innerHTML,/Weekly nutrition review/);assert.match(app.main.innerHTML,/nutritionChart/);assert.match(app.main.innerHTML,/Daily log history/);assert.match(app.main.innerHTML,/Macros, hydration/);
  assert.doesNotMatch(app.main.innerHTML,/nutritionCoachForm/);
  click({nutritionView:'settings',nutritionSetup:'true'});assert.match(app.main.innerHTML,/Nutrition coach settings/);assert.match(app.main.innerHTML,/Daily target profiles/);assert.doesNotMatch(app.main.innerHTML,/nutritionChart|Weekly nutrition review/);
@@ -119,18 +119,29 @@ test('V7.2 focused coach views retain fuel, diary, history and settings across n
  click({nutritionView:'today'});assert.match(app.main.innerHTML,/3,600 <small>kcal/);assert.equal(run('nutritionOffset'),0);assert.equal(app.writes(),1);
  app.go('overview');app.go('nutrition');assert.equal(run('nutritionView'),'today');
 });
-test('V7.2 no historical food record is mislabelled as today and missing plan is never rest',()=>{
+test('V7.3 no historical food record is mislabelled as today and missing plan is never rest',()=>{
  const C=require('../core.js'),s=C.blank(),day=new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),y=C.fromDay(C.day(day)-1);
  s.nutrition=[{date:y,kcal:1917,protein:100,carbs:245,fat:65,fiber:null,sodium:null,complete:true,source:'MyNetDiary · Health Connect'}];
  const app=boot(JSON.stringify(s));app.go('nutrition');assert.match(app.main.innerHTML,/Confirm your training plan/);assert.match(app.main.innerHTML,/No food log/);assert.doesNotMatch(app.main.innerHTML,/1,917|Mark complete/);
  app.events.click[0]({target:{closest:()=>({dataset:{nutritionView:'progress'}})}});assert.match(app.main.innerHTML,/1,917/);assert.equal(app.writes(),0);
 });
-test('V7.2 manual mode compares existing fixed targets instead of hiding them',()=>{
+test('V7.3 manual mode compares existing fixed targets instead of hiding them',()=>{
  const C=require('../core.js'),s=C.blank();s.nutritionCoach.adaptive=false;s.targets={kcal:2600,protein:150,carbs:310,fat:80};
- const app=boot(JSON.stringify(s));app.go('nutrition');assert.match(app.main.innerHTML,/2,600 <small>kcal/);assert.match(app.main.innerHTML,/Your saved fixed targets/);assert.doesNotMatch(app.main.innerHTML,/Set my daily targets/);assert.equal(app.writes(),0);
+ const app=boot(JSON.stringify(s));app.go('nutrition');assert.match(app.main.innerHTML,/2,600 <small>kcal/);assert.match(app.main.innerHTML,/Your saved fixed targets/);assert.doesNotMatch(app.main.innerHTML,/Set up smart targets/);assert.equal(app.writes(),0);
 });
 test('V7.1 in-place migration adds settings without dropping legacy data',()=>{
  const C=require('../core.js'),s=C.blank();delete s.nutritionCoach;
  s.targets={kcal:2600,protein:150,carbs:300,fat:90};
  const app=boot(JSON.stringify(s));const saved=JSON.parse(vm.runInContext('JSON.stringify(state)',app.context));assert.equal(saved.nutritionCoach.adaptive,true);assert.deepEqual(saved.targets,s.targets);assert.equal(app.writes(),1);
+});
+test('smart guide shows four automatic ranges and editable settings without a coach profile',()=>{
+ const C=require('../core.js'),A=require('../coach.js'),s=C.blank(),d=new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ s.planDays=A.parsePlan('WorkoutDay,WorkoutType,Title,PlannedDuration,PlannedDistanceInMeters\n'+d+',Bike,Ride,2,50000',d,d).days;
+ s.renphoWeights=[{date:d,kg:89,source:'RENPHO · Health Connect',at:d+'T00:00:00Z'}];
+ s.nutritionCoach.smartProfile={enabled:true,age:40,height:180,sex:'male',activity:'mostly-sitting',weight:null};
+ const app=boot(JSON.stringify(s)),run=code=>vm.runInContext(code,app.context),click=dataset=>app.events.click[0]({target:{closest:()=>({dataset})}});
+ app.go('nutrition');assert.match(app.main.innerHTML,/Smart fuelling ranges/);assert.match(app.main.innerHTML,/Edit smart targets/);assert.match(app.main.innerHTML,/Today’s smart targets/);assert.equal((app.main.innerHTML.match(/<span class="note">Guide<\/span>/g)||[]).length,4);assert.doesNotMatch(app.main.innerHTML,/Set up smart targets/);assert.equal(app.writes(),0);
+ click({nutritionView:'settings',nutritionSetup:'true'});assert.match(app.main.innerHTML,/Automatic smart nutrition targets/);assert.match(app.main.innerHTML,/name="smartAge"[^>]*value="40"/);
+ const v={weightGoal:'82',bodyFatGoal:'12',lossRate:'.4',adaptive:'on',fuelPriority:'on',weekly:'on',smartForm:'1',smartEnabled:'on',smartAge:'41',smartHeight:'180',smartSex:'male',smartActivity:'some-walking',smartWeight:'88'};
+ run('saveCoachSettings('+JSON.stringify(v)+',structuredClone(state))');assert.equal(run('state.nutritionCoach.smartProfile.age'),41);assert.equal(run('state.nutritionCoach.smartProfile.activity'),'some-walking');assert.equal(app.writes(),1);
 });

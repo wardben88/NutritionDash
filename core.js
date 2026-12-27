@@ -37,11 +37,16 @@ function validPlanDays(rows){
  return rows;
 }
 // Optional V7.1 settings live inside the existing v1 backup and do not rewrite logs.
-const defaultNutritionCoach=()=>({weightGoal:82,bodyFatGoal:null,lossRate:.4,adaptive:true,fuelPriority:true,weekly:true,approved:false,profiles:Array.from({length:4},()=>({kcal:null,protein:null,carbs:null,fat:null}))});
+const defaultSmartProfile=()=>({enabled:true,age:null,height:null,sex:null,activity:"mostly-sitting",weight:null});
+const defaultNutritionCoach=()=>({weightGoal:82,bodyFatGoal:null,lossRate:.4,adaptive:true,fuelPriority:true,weekly:true,approved:false,smartProfile:defaultSmartProfile(),profiles:Array.from({length:4},()=>({kcal:null,protein:null,carbs:null,fat:null}))});
 function validNutritionCoach(v){
  if(!v||typeof v!=='object'||Array.isArray(v))throw Error('Invalid nutrition coach settings');
  const inRange=(x,lo,hi)=>x===null||typeof x==='number'&&Number.isFinite(x)&&x>=lo&&x<=hi;
  if(!inRange(v.weightGoal,30,300)||!inRange(v.bodyFatGoal,3,70)||!inRange(v.lossRate,0,1)||v.lossRate===null||!['adaptive','fuelPriority','weekly','approved'].every(k=>typeof v[k]==='boolean')||!Array.isArray(v.profiles)||v.profiles.length!==4)throw Error('Invalid nutrition coach goals');
+ if(v.smartProfile!==undefined){
+  const p=v.smartProfile;
+  if(!p||Array.isArray(p)||typeof p.enabled!=='boolean'||!inRange(p.age,19,78)||!inRange(p.height,120,230)||![null,'male','female'].includes(p.sex)||!['mostly-sitting','some-walking','mostly-standing'].includes(p.activity)||!inRange(p.weight,35,250))throw Error('Check smart target profile details');
+ }
  const fields=['kcal','protein','carbs','fat'],limits=[[1,15000],[1,600],[1,2000],[1,700]];
  for(const t of v.profiles){
   if(!t||!fields.every((k,i)=>inRange(t[k],...limits[i])))throw Error('Invalid nutrition profile');
@@ -162,7 +167,7 @@ function circuitSummary(rows,end,days){
  return {sessions:actual.length,seconds:actual.reduce((s,h)=>s+h.seconds,0),done:actual.reduce((s,h)=>s+h.entries.filter(e=>e.done).length,0),skipped:period.reduce((s,h)=>s+h.entries.filter(e=>!e.done).length,0),period};
 }
 
-const api={defaultNutritionCoach,validNutritionCoach,validPlanDays,circuitCsv,mergeCircuits,validCircuits,circuitSummary,raceEstimate,racePlan,raceGoals,validateRaceGoals,WORKOUT_NUM,WORKOUT_TEXT,NUTRIENTS,removeRetiredScans,average,sportDetails,zones,rollingWeights,iso,num,csv,workouts,blank,mergeWorkouts,validBackup,day,fromDay,week,performance,performanceWeeks,parsePace,formatPace,latestBenchmark,saveBenchmark,BENCH_KEYS,LIMITS};if(typeof module!=='undefined')module.exports=api;else root.Core=api
+const api={defaultSmartProfile,defaultNutritionCoach,validNutritionCoach,validPlanDays,circuitCsv,mergeCircuits,validCircuits,circuitSummary,raceEstimate,racePlan,raceGoals,validateRaceGoals,WORKOUT_NUM,WORKOUT_TEXT,NUTRIENTS,removeRetiredScans,average,sportDetails,zones,rollingWeights,iso,num,csv,workouts,blank,mergeWorkouts,validBackup,day,fromDay,week,performance,performanceWeeks,parsePace,formatPace,latestBenchmark,saveBenchmark,BENCH_KEYS,LIMITS};if(typeof module!=='undefined')module.exports=api;else root.Core=api
 })(globalThis);
 
 

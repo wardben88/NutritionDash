@@ -58,5 +58,43 @@ test('adaptive module packaged for web and Android and app versions match',()=>{
  assert.match(fs.readFileSync('index.html','utf8'),/nutrition-coach\.js/);
  assert.match(fs.readFileSync('sw.js','utf8'),/nutrition-coach\.js/);
  assert.match(fs.readFileSync('android/app/build.gradle.kts','utf8'),/nutrition-coach\.js/);
- assert.match(fs.readFileSync('android/app/src/main/AndroidManifest.xml','utf8'),/Fitness Dashboard 7\.2/);
+ assert.match(fs.readFileSync('android/app/src/main/AndroidManifest.xml','utf8'),/Fitness Dashboard 7\.3/);
+});
+
+const smart=(s)=>{s.nutritionCoach.smartProfile={enabled:true,age:40,height:180,sex:'male',activity:'mostly-sitting',weight:null};return s};
+test('automatic energy and fat guides use confirmed load and current profile without prescribed deficit',()=>{
+ const s=smart(plan(seed(),[today+',Day Off,Rest,0,0,',day(1)+',Bike,Endurance ride,2,50000,',day(2)+',Bike,Long ride,4,100000,']));
+ const rest=compute(s),ride=compute(s,[],{kind:'good'},day(1)),long=compute(s,[],{kind:'good'},day(2));
+ assert.ok(rest.smart.energy[0]>0);assert.ok(ride.smart.energy[0]>rest.smart.energy[0]);assert.ok(long.smart.energy[0]>ride.smart.energy[0]);assert.ok(long.smart.fat[1]>=ride.smart.fat[1]);
+ assert.equal(ride.weightSource,'recent RENPHO weight');assert.equal(ride.targets,null);assert.ok(long.smart.energy[1]>long.smart.energy[0]);
+ // Planned and actual ride are the same duration, not two exercise sessions.
+ const bike=smart(plan(seed(),[today+',Bike,Ride,2,50000,']));
+ assert.deepEqual(compute(bike,[actual('Bike',2)]).smart,compute(bike).smart);
+ const first=compute(bike).smart;bike.nutritionCoach.lossRate=.8;bike.nutritionCoach.weightGoal=70;bike.nutritionCoach.bodyFatGoal=10;
+ assert.deepEqual(compute(bike).smart,first);
+});
+test('smart estimates require a valid profile, recent weight/fallback and a confirmed plan',()=>{
+ const s=smart(plan(seed(),[today+',Bike,Ride,2,50000,']));
+ assert.ok(compute(s).smart);s.renphoWeights=s.renphoWeights.filter(w=>w.date<day(-7));assert.equal(compute(s).smart,null);
+ s.nutritionCoach.smartProfile.weight=88;assert.equal(compute(s).weightSource,'manual weight');assert.ok(compute(s).smart);
+ s.nutritionCoach.smartProfile.age=null;assert.equal(compute(s).smart,null);s.nutritionCoach.smartProfile.age=40;
+ s.nutritionCoach.smartProfile.enabled=false;assert.equal(compute(s).smart,null);s.nutritionCoach.smartProfile.enabled=true;
+ s.planDays=[];assert.equal(compute(s).smart,null);
+ s.planDays=[{date:today,source:'TrainingPeaks calendar subscription',at:today+'T00:00:00Z',entries:[{type:'Bike',title:'Ride',planned:null,plannedDistance:40000,description:'',coachComments:''}]}];
+ assert.equal(compute(s).smart,null);
+});
+test('manual and agreed profiles take precedence; weekly protection never initiates a calorie cut',()=>{
+ const s=smart(plan(seed(),[today+',Run,Easy run,.75,7000,']));
+ const before=compute(s).smart;s.renphoWeights=s.renphoWeights.map(w=>({...w,kg:w.date>=day(-7)?88:90}));
+ const after=compute(s).smart;assert.ok(after.energy[0]>=before.energy[0]);assert.ok(after.energy[1]>=before.energy[1]);
+ s.nutritionCoach.approved=true;s.nutritionCoach.profiles=profiles();assert.ok(compute(s).targets);assert.equal(compute(s).smart,null);
+ s.nutritionCoach.adaptive=false;assert.equal(compute(s).smart,null);
+});
+test('smart profile is backward compatible and preserved in backup/native sync',()=>{
+ const s=smart(seed()),profile=s.nutritionCoach.smartProfile;
+ assert.deepEqual(C.validBackup(JSON.parse(JSON.stringify(s))).nutritionCoach.smartProfile,profile);
+ const next=S.mergeNative(s,{health:{fetchedAt:today+'T01:00:00Z',nutritionProvider:S.NUTRITION_PROVIDER,nutrition:[]}},today,C,G).next;
+ assert.deepEqual(next.nutritionCoach.smartProfile,profile);
+ assert.throws(()=>C.validNutritionCoach({...s.nutritionCoach,smartProfile:{...profile,age:10}}));
+ delete s.nutritionCoach.smartProfile;assert.ok(C.validNutritionCoach(s.nutritionCoach));assert.equal(N.smartProfile(s).enabled,true);assert.equal(N.smartProfile(s).age,null);
 });

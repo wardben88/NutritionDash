@@ -1,4 +1,4 @@
-/* V7.1. Local, read-only assessment; targets are fuelling guides, never calorie limits.
+/* V7.3. Local, read-only assessment; targets are fuelling guides, never calorie limits.
  * Source: Thomas et al. Nutrition and Athletic Performance (2016), table p.508 and
  * AIS Sports Gels infographic; IOC REDs consensus (2023). See V7.1-NOTES.md.
  */
@@ -15,6 +15,28 @@ const mean=(rows,k)=>rows.length?sum(rows,k)/rows.length:null;
 const add=(date,n)=>C.fromDay(C.day(date)+n);
 const round5=x=>Math.round(x/5)*5;
 function settings(state){return state.nutritionCoach||C.defaultNutritionCoach()}
+function smartProfile(state){return {...C.defaultSmartProfile(),...(settings(state).smartProfile||{})}}
+const PAL={'mostly-sitting':[1.4,1.5],'some-walking':[1.6,1.7],'mostly-standing':[1.8,1.9]};
+// Broad illustrative MET ranges based on the Adult Compendium of Physical Activities.
+// Net session expenditure removes resting expenditure, already included in the base.
+const MET={Bike:[6,11],Run:[8,12],Swim:[6,10],Brick:[6,12],Strength:[3.5,6]};
+const ceil100=x=>Math.ceil(x/100)*100;
+function smartGuide(profile,d,kg,ref,protectWeight=kg){
+ if(!profile.enabled||!d.known||!ref||!positive(kg)||!positive(profile.age)||!positive(profile.height)||!['male','female'].includes(profile.sex)||!PAL[profile.activity])return null;
+ // Circuit records are reps/sets, not elapsed times. Do not silently estimate their energy.
+ if(d.plan.strength.length&&!d.groups.some(g=>g.type==='Strength'&&g.load>0))return null;
+ const modelWeight=Math.max(kg,protectWeight||kg);
+ const rest=10*modelWeight+6.25*profile.height-5*profile.age+(profile.sex==='male'?5:-161);
+ const exercise=[0,0];
+ for(const g of d.groups){const met=MET[g.type]||[4,9];for(let i=0;i<2;i++)exercise[i]+=(met[i]-1)*modelWeight*g.load}
+ // Periodised carbohydrate recommendations can need more food on recovery/long-session days.
+ // Check that the lower estimate has room for the lower carb/protein guides and dietary fat.
+ // These are broad maintenance/fuelling estimates, never deficit prescriptions or ceilings.
+ const macroEnergy=(ref.carbs[0]+ref.protein[0])*4/.8;
+ const lower=ceil100(Math.max(rest*PAL[profile.activity][0]+exercise[0],macroEnergy));
+ const upper=ceil100(Math.max(rest*PAL[profile.activity][1]+exercise[1],lower+200));
+ return {energy:[lower,upper],fat:[Math.round(lower*.2/9/5)*5,Math.round(upper*.35/9/5)*5]};
+}
 function dayLoad(state,activity,date,today){
  const d=A.calendar(state,activity,date,date,today)[0];
  // The plan and actual sessions may refer to the same workout: compare discipline totals,
@@ -58,7 +80,7 @@ function weekReview(state,activity,today,recovery){
  if(recoveryFlag)flags.push('Recent recovery or training-load changes need attention. Prioritise food, rest and professional advice.');
  if(heavy)flags.push('Recorded training volume has increased. Review fuelling for the added work.');
  if(lowCoverage)flags.push('Not enough complete diary and weigh-in data to evaluate the trend confidently.');
- if(!flags.length)flags.push('Review the two-week trend with your sports dietitian. No calorie reduction is initiated by the app.');
+ if(!flags.length)flags.push('Review the two-week trend alongside training and recovery. No calorie reduction is initiated by the app.');
  return {current,prior,delta,fatDelta,faster,reached,recoveryFlag,lowCoverage,heavy,flags,
   protect:!!(faster||reached||recoveryFlag||heavy)};
 }
@@ -77,18 +99,22 @@ function dayPlan(state,activity,date,today,recovery,review=weekReview(state,acti
   if((next.tier??-1)>=2||(prev.tier??-1)>=2){tier=Math.max(tier,1);reason.push('Fuel a demanding session nearby in the calendar.')}
   if(s.weekly&&review.protect){tier=Math.min(3,tier+1);reason.push('Weekly review: prioritise recovery and additional fuelling.')}
  }
- const weight=P.composition(state,today).averages[0].weight;
- const kg=weight.count>=1?weight.value:null;
- const ref=s.adaptive&&tier!=null&&kg?{carbs:[[3,5],[5,7],[6,10],[8,12]][tier].map(x=>round5(kg*x)),protein:[1.2,2].map(x=>round5(kg*x))}:null;
+ const weight=P.composition(state,today).averages[0].weight,sp=smartProfile(state);
+ const recentWeight=weight.count>=1?weight.value:null,kg=positive(recentWeight)?recentWeight:sp.enabled&&positive(sp.weight)?sp.weight:null;
+ const weightSource=positive(recentWeight)?'recent RENPHO weight':positive(kg)?'manual weight':'';
+ const protecting=s.fuelPriority&&s.weekly&&review.protect;
+ const guideWeight=protecting&&positive(kg)?Math.max(kg,review.prior.weight||0):kg;
+ const ref=s.adaptive&&tier!=null&&positive(guideWeight)?{carbs:[[3,5],[5,7],[6,10],[8,12]][tier].map(x=>round5(guideWeight*x)),protein:[1.2,2].map(x=>round5(guideWeight*x))}:null;
  const profile=s.adaptive&&tier!=null&&s.approved?s.profiles[tier]:null;
  // Templates are total-day values, including exercise fuel. No exercise calories or
  // macro fuel estimates are added to them (or to food logs).
  const targets=profile&&KEYS.every(k=>positive(profile[k]))?profile:null;
+ const smart=s.adaptive&&!targets?smartGuide(sp,d,kg,ref,guideWeight):null;
  const sessions=d.plan.entries.filter(e=>A.sport(e.type)!=='Day Off').map(e=>({...e,type:A.sport(e.type),hours:e.planned}));
  if(!sessions.length&&d.plan.completed.length)for(const a of d.plan.completed)sessions.push({...a,completed:true});
  const diary=date<=today?(state.nutrition||[]).find(r=>r.date===date)||null:null;
- return {...d,s,tier,reason,ref,kg,weightCount:weight.count,targets,sessions:sessions.map(e=>({...e,fuel:during(e)})),diary,next,review};
+ return {...d,s,tier,reason,ref,kg,weightSource,weightCount:weight.count,targets,smart,smartProfile:sp,sessions:sessions.map(e=>({...e,fuel:during(e)})),diary,next,review};
 }
-const api={LABELS,KEYS,settings,dayLoad,dayPlan,weekReview,during,add};
+const api={LABELS,KEYS,settings,smartProfile,smartGuide,dayLoad,dayPlan,weekReview,during,add};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.NutritionCoach=api;
 })(globalThis);
