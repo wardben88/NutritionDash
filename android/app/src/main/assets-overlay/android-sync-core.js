@@ -34,7 +34,7 @@ function mergeRenpho(previous, incoming, end, key){
  return {rows:[...dates.values()].sort((a,b)=>a.date.localeCompare(b.date)),changed};
 }
 function mergeNative(previous,snapshot,end,C,G){
-  const next=structuredClone(previous),cursor={...(next.androidSyncCursor||{})},messages=[];
+  const next=C.validBackup(structuredClone(previous)),cursor={...(next.androidSyncCursor||{})},messages=[];
   const g=snapshot.garmin||{},h=snapshot.health||{};
   if(typeof g.fetchedAt==='string'&&cursor.garmin!==g.fetchedAt){
     const incoming=(Array.isArray(g.activities)?g.activities:[]).filter(a=>a&&isDate(a.date,end)&&typeof a.key==='string'&&a.key.startsWith('id:')&&typeof a.title==='string'&&a.title.length<=300&&typeof a.activityType==='string'&&['Swim','Bike','Run','Walk','Strength','Other'].includes(a.type)&&finite(a.hours)&&a.hours>0&&a.hours<=168)
@@ -53,8 +53,8 @@ function mergeNative(previous,snapshot,end,C,G){
     cursor.garmin=g.fetchedAt;messages.push(incoming.length+' Garmin activities · '+days.length+' wellness days');
   }
   if(typeof h.fetchedAt==='string'&&cursor.health!==h.fetchedAt){
-    const nutrition=new Map(next.nutrition.map(r=>[r.date,r])),weights=new Map(next.weights.map(r=>[r.date,r]));
-    let count=0,weightCount=0;
+    const nutrition=new Map(next.nutrition.map(r=>[r.date,r]));
+    let count=0;
     for(const r of Array.isArray(h.nutrition)?h.nutrition:[]){
       if(!r||!isDate(r.date,end))continue;
       const old=nutrition.get(r.date);
@@ -63,15 +63,10 @@ function mergeNative(previous,snapshot,end,C,G){
       if(!Object.keys(vals).length)continue;
       nutrition.set(r.date,{date:r.date,kcal:null,protein:null,carbs:null,fat:null,fiber:null,sodium:null,...vals,source:'Cronometer · Health Connect',complete:false});count++;
     }
-    for(const r of Array.isArray(h.weights)?h.weights:[]){
-      if(!r||!isDate(r.date,end)||!finite(r.kg)||r.kg<=0||next.scans.some(s=>s.date===r.date))continue;
-      const old=weights.get(r.date);if(old&&old.source!=='Health Connect')continue;
-      weights.set(r.date,{date:r.date,kg:r.kg,source:'Health Connect'});weightCount++;
-    }
-    next.nutrition=[...nutrition.values()];next.weights=[...weights.values()];
+    next.nutrition=[...nutrition.values()];
     const rw=mergeRenpho(next.renphoWeights,h.renphoWeights,end,'kg'),rf=mergeRenpho(next.renphoBodyFat,h.renphoBodyFat,end,'fat');
     next.renphoWeights=rw.rows;next.renphoBodyFat=rf.rows;
-    cursor.health=h.fetchedAt;messages.push(count+' Cronometer food-log days · '+weightCount+' other weights · '+rw.changed+' RENPHO weights updated · '+rf.changed+' RENPHO body fat updated');
+    cursor.health=h.fetchedAt;messages.push(count+' Cronometer food-log days · '+rw.changed+' RENPHO weights updated · '+rf.changed+' RENPHO body fat updated');
   }
   if(!messages.length)return {next:previous,changed:false};
   next.androidSyncCursor=cursor;

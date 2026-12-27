@@ -52,13 +52,7 @@ function training(tp,activity,end){
 }
 // Preserve separate raw histories; select a single weight per date for trend calculations.
 function weightRecords(state){
- const map=new Map(state.scans.map(r=>[r.date,{date:r.date,kg:r.kg,source:'Tanita scan'}]));
- for(const w of state.weights)map.set(w.date,w);
- for(const r of state.renphoWeights||[]){
-  const old=map.get(r.date);
-  if(!old||old.source==='Health Connect'||old.source==='Tanita scan')map.set(r.date,r);
- }
- return [...map.values()].sort((a,b)=>a.date.localeCompare(b.date));
+ return [...(state.renphoWeights||[])].filter(r=>r.source==='RENPHO · Health Connect'&&finite(r.kg)&&r.kg>0).sort((a,b)=>a.date.localeCompare(b.date));
 }
 function weight(rows,end,goal=WEIGHT_GOAL,rate=LOSS_RATE){
  const byDate=new Map();
@@ -91,7 +85,6 @@ function freshness(state,end){
  ['Garmin (activity / wellness)',latest([...(state.garminActivities||[]),...(state.garminDays||[])],end),7],
  ['Weight',latest(weightRecords(state),end),7],
  ['RENPHO body fat',latest(state.renphoBodyFat||[],end),7],
- ['Tanita scan',latest(state.scans,end),35],
  ['Nutrition (complete days)',latest(state.nutrition.filter(r=>r.complete),end),7]
  ].map(([name,day,maxAge])=>({name,day,age:age(day,end),kind:!day?'neutral':age(day,end)>maxAge?'caution':'good'}));
 }
@@ -190,6 +183,67 @@ function reminders(state,end,native=null,now=Date.now()){
  }
  return items;
 }
-const api={WEIGHT_GOAL,LOSS_RATE,age,latest,effectiveWorkouts,training,weightRecords,weight,overall,freshness,recovery,weeklyReview,bestSessions,raceEvidence,reminders};
+// V5.8: RENPHO-only estimates, coverage-aware reports, and data-quality monitoring.
+function composition(state,end){
+ const weights=weightRecords(state).filter(r=>r.date<=end),fats=(state.renphoBodyFat||[]).filter(r=>r.source==='RENPHO · Health Connect'&&C.iso(r.date)&&r.date<=end&&finite(r.fat)&&r.fat>0&&r.fat<100).slice().sort((a,b)=>a.date.localeCompare(b.date));
+ const byDay=new Map(weights.map(r=>[r.date,r.kg]));
+ const paired=fats.filter(r=>byDay.has(r.date)).map(r=>({date:r.date,kg:byDay.get(r.date),fat:r.fat,fatMass:byDay.get(r.date)*r.fat/100,leanMass:byDay.get(r.date)*(1-r.fat/100)}));
+ const roll=(rows,key,days)=>rows.map(r=>{const range=windowRows(rows,r.date,days);return {date:r.date,[key]:avg(range.map(x=>x[key])),count:range.length}});
+ const mean=(rows,key,days)=>{const range=windowRows(rows,end,days);return {value:range.length?avg(range.map(x=>x[key])):null,count:range.length}};
+ return {weights,fats,paired,latestWeight:weights.at(-1)||null,latestFat:fats.at(-1)||null,latestPair:paired.at(-1)||null,
+  averages:[7,28].map(days=>({days,weight:mean(weights,'kg',days),fat:mean(fats,'fat',days)})),weightRoll:roll(weights,'kg',7),fatRoll:roll(fats,'fat',7)};
+}
+function circuitDay(at){const parts=new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(at));return ['year','month','day'].map(k=>parts.find(p=>p.type===k).value).join('-')}
+function syncMonitor(state,end,native=null,now=Date.now()){
+ const latestImport=re=>[...(state.imports||[])].filter(x=>re.test(x.name)&&Number.isFinite(Date.parse(x.at))).sort((a,b)=>b.at.localeCompare(a.at))[0]?.at||null;
+ const rows=[
+ {name:'Garmin',prefix:'garmin',date:latest([...(state.garminActivities||[]),...(state.garminDays||[])],end),manual:latestImport(/garmin/i),target:'garmin'},
+ {name:'RENPHO',prefix:'health',date:latest(weightRecords(state),end),detailDate:latest(state.renphoBodyFat||[],end),target:'body'},
+ {name:'Cronometer',prefix:'health',date:latest(state.nutrition||[],end),manual:latestImport(/cronometer|dailysummary/i),target:'nutrition'},
+ {name:'TrainingPeaks',date:latest(state.workouts.filter(r=>r.hours>0),end),manual:latestImport(/trainingpeaks|workouts\.csv/i),target:'data'},
+ {name:'Circuit 17',date:latest((state.circuitSessions||[]).map(h=>({date:circuitDay(h.at)})),end),target:'strength'}
+ ];
+ return rows.map(r=>{
+  const enabled=!!(r.prefix&&native),connected=enabled&&!!native[r.prefix+'Connected'],pull=connected?native[r.prefix+'Last']||null:null,elapsed=Date.parse(pull);
+  const stale=!r.date||age(r.date,end)>7||(r.name==='RENPHO'&&(!r.detailDate||age(r.detailDate,end)>7));
+  const status=enabled&&connected&&native.busy?'Syncing':enabled&&!connected?'Not connected':enabled&&connected&&!native.auto?'Paused':enabled&&connected&&(!Number.isFinite(elapsed)||now-elapsed>24*3600000||/fail|error|denied|expired|unauthori[sz]ed/i.test(String(native[r.prefix+'Message']||'')))?'Check sync':stale?'Check records':connected?'Current records':r.name==='Circuit 17'?'Local records':'Manual records';
+  return {...r,connected,pull,status,kind:stale||['Not connected','Paused','Check sync'].includes(status)?'caution':status==='Syncing'?'neutral':'good',message:enabled?native[r.prefix+'Message']||'':null};
+ });
+}
+function extendedReview(state,activity,end){
+ const report=weeklyReview(state.workouts,activity,weightRecords(state),end);
+ for(const period of [report.current,report.prior]){
+  const within=r=>C.iso(r.date)&&r.date>=period.start&&r.date<=period.end;
+  const food=state.nutrition.filter(within),complete=food.filter(r=>r.complete),avgMetric=k=>{const a=complete.filter(r=>finite(r[k]));return {value:a.length?avg(a.map(r=>r[k])):null,count:a.length}};
+  const plan=state.workouts.filter(r=>within(r)&&r.planned>0&&r.type!=='Day Off');
+  period.plannedHours=plan.length?plan.reduce((a,r)=>a+r.planned,0):null;
+  period.credited=plan.length?plan.reduce((a,r)=>a+Math.min(r.planned,r.hours>0?r.hours:0),0):null;
+  const wellness=(state.garminDays||[]).filter(within).filter(r=>finite(r.sleepHours)&&r.sleepHours>0);
+  period.foodDays=food.length;period.completeDays=complete.length;period.energy=avgMetric('kcal');period.protein=avgMetric('protein');period.carbs=avgMetric('carbs');period.sleep=wellness.length?avg(wellness.map(r=>r.sleepHours)):null;period.sleepDays=wellness.length;
+  const circuits=(state.circuitSessions||[]).filter(h=>within({date:circuitDay(h.at)}));
+  period.circuits=circuits.length;period.circuitMinutes=circuits.length?circuits.reduce((a,h)=>a+h.seconds/60,0):null;
+  const fats=(state.renphoBodyFat||[]).filter(within).filter(r=>r.source==='RENPHO · Health Connect'&&finite(r.fat));period.fat=fats.length>=3?avg(fats.map(r=>r.fat)):null;period.fatDays=fats.length;
+ }
+ return report;
+}
+function enduranceProgress(activity,end,race){
+ const recent=windowRows(activity,end,28).filter(r=>r.hours>0),prior=windowRows(activity,end,28,28).filter(r=>r.hours>0);
+ return race.legs.map(l=>{const longest=rows=>{const a=rows.filter(r=>r.type===l.sport&&finite(r.distance)&&r.distance>0&&r.hours>0).sort((a,b)=>b.distance-a.distance);return a[0]?a[0].distance/1000:null};
+ return {sport:l.sport,raceKm:l.km,recentKm:longest(recent),priorKm:longest(prior),sessions:recent.filter(r=>r.type===l.sport).length,coverage:l.longest>0?l.longest/l.km:null,selectedDate:l.sessionDate||null};});
+}
+function advisor(state,activity,end,race,native=null){
+ const items=[],add=(priority,title,reason,action,target)=>items.push({priority,title,reason,action,target});
+ const t=training(state.workouts,activity,end),r=recovery(state.garminDays||[],activity,end),comp=composition(state,end),week=extendedReview(state,activity,end).current,ev=raceEvidence(race,end);
+ if(t.kind!=='good')add(1,'Training plan',t.reason,'Check uploaded planned and completed sessions; do not make up missed hours automatically.','training');else add(3,'Training consistency',Math.round(t.plan.ratio*100)+'% of recorded plan duration credited.','Review your schedule and discipline balance.','training');
+ if(r.kind==='caution')add(1,'Recovery review',r.reason,'Review the recorded wellness trends and discuss adjustments with your coach if needed.','garmin');
+ if(!comp.latestWeight||!comp.latestFat||age(comp.latestWeight.date,end)>7||age(comp.latestFat.date,end)>7)add(2,'RENPHO data gap','Recent weight or body fat is missing.','Check scales and Health Connect sync before interpreting trends.','data');
+ if(comp.latestWeight&&comp.latestFat&&age(comp.latestWeight.date,end)<=7&&age(comp.latestFat.date,end)<=7)add(3,'Body-composition trend','RENPHO has recent weight and body-fat records.','Compare 7- and 28-day averages rather than individual readings.','body');
+ if(week.completeDays<5)add(2,'Nutrition log coverage',week.completeDays+' of 7 completed diary days.','Confirm complete days in Cronometer; partial diaries do not establish intake.','nutrition');else add(3,'Nutrition records',week.completeDays+' of 7 completed diary days.','Review recorded intake and fuelling against your own training-aware plan.','nutrition');
+ if(ev.kind!=='good')add(2,'Race estimate evidence',ev.label+'.','Review the longest recorded sessions and gaps in each discipline.','race');
+ if(r.kind==='neutral')add(3,'Wellness coverage',r.reason,'Review your imported Garmin wellness records.','garmin');
+ if(!items.length)add(3,'Recorded data is current','Plan and evidence checks have no flagged gaps.','Continue reviewing your training and recovery with your coach.','training');
+ return items.sort((a,b)=>a.priority-b.priority);
+}
+const api={composition,syncMonitor,extendedReview,enduranceProgress,advisor,WEIGHT_GOAL,LOSS_RATE,age,latest,effectiveWorkouts,training,weightRecords,weight,overall,freshness,recovery,weeklyReview,bestSessions,raceEvidence,reminders};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.Progress=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

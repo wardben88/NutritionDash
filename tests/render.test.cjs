@@ -1,30 +1,30 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const sources=['core.js','garmin.js','tanita.js','progress.js','circuit.js','app.js'];
+const sources=['core.js','garmin.js','progress.js','circuit.js','app.js'];
 function boot(seed){
  const main={innerHTML:'',addEventListener(){}},nodes=new Map([['#main',main]]);
- let data=seed,writeCount=0;
+ let data=seed,writeCount=0;const extra=new Map();
  const nav=['overview','training','body','data','strength'].map(page=>({dataset:{page},classList:{toggle(){}},setAttribute(){}}));
  const fake=()=>({addEventListener(){},classList:{toggle(){}},setAttribute(){}});
- const context=vm.createContext({console,Intl,Date,structuredClone,localStorage:{getItem:()=>data,setItem:(k,v)=>{writeCount++;data=v}},document:{
+ const context=vm.createContext({console,Intl,Date,structuredClone,localStorage:{getItem:k=>k==='fitness-dashboard-v1'?data:extra.get(k)||null,setItem:(k,v)=>{if(k==='fitness-dashboard-v1'){writeCount++;data=v}else extra.set(k,v)},removeItem:k=>extra.delete(k)},document:{
   querySelector:s=>nodes.get(s)||null,querySelectorAll:()=>nav,getElementById:()=>null,addEventListener(){}},
   window:{addEventListener(){},scrollTo(){}},location:{hash:''},navigator:{},requestAnimationFrame:()=>{},setTimeout,clearTimeout,setInterval:()=>0,clearInterval:()=>{}});
  nodes.set('#nav',fake());nodes.set('#install',fake());nodes.set('#toast',fake());
  for(const path of sources)vm.runInContext(fs.readFileSync(path,'utf8'),context,{filename:path});
- return {main,context,go:p=>vm.runInContext('go('+JSON.stringify(p)+')',context),writes:()=>writeCount};
+ return {main,context,go:p=>vm.runInContext('go('+JSON.stringify(p)+')',context),writes:()=>writeCount,extra};
 }
 test('empty Home and every detail destination renders without writes',()=>{
  const b=boot(null);assert.match(b.main.innerHTML,/Insufficient data/);
  for(const [p,expected] of Object.entries({training:'Training',performance:'Performance',garmin:'Garmin',nutrition:'Nutrition',body:'Weight &amp; body composition',data:'Import & backup',race:'Race estimate',strength:'Circuit 17 · Strength training',trends:'Training &amp; weight trends'})){
   b.go(p);assert.ok(b.main.innerHTML.includes(expected),p);
  }
- assert.equal(b.writes(),0);b.go('data');for(const id of ['tanitaPhoto','workouts','nutrition','restore','backup','circuitImport'])assert.match(b.main.innerHTML,RegExp('id="'+id+'"'));
+ assert.equal(b.writes(),0);b.go('data');for(const id of ['syncMonitor','localBackupNow','workouts','nutrition','restore','backup','circuitImport'])assert.match(b.main.innerHTML,RegExp('id="'+id+'"'));
 });
 test('seeded legacy storage produces goal status and existing pages stay readable',()=>{
  const C=require('../core.js'),b=C.blank();
  const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  for(let i=0;i<14;i++){
   const d=C.fromDay(C.day(date)-i),type=['Swim','Bike','Run'][i%3],hours={Swim:1,Bike:3,Run:1.7}[type],distance={Swim:3000,Bike:85000,Run:18000}[type];
-  b.weights.push({date:d,kg:88+.4*i/7,source:'Daily weigh-in'});
+  b.renphoWeights??=[];b.renphoWeights.push({date:d,kg:88+.4*i/7,source:'RENPHO · Health Connect',at:d+'T00:00:00Z'});
   b.workouts.push({date:d,type,title:'Test '+type,hours,planned:hours,distance,plannedDistance:distance,tss:75,intensity:.7,power:null,hr:140});
  }
  const app=boot(JSON.stringify(b));assert.match(app.main.innerHTML,/goal-hero[^]*?<h2>On track<\/h2>/);
@@ -33,7 +33,7 @@ test('seeded legacy storage produces goal status and existing pages stay readabl
  assert.equal(app.writes(),0);
  assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(state)',app.context)).weights,b.weights);
 });
-test('RENPHO body readings appear separately from historical Tanita estimates',()=>{
+test('V5.8 removes historical scan data on first open and displays only RENPHO',()=>{
  const C=require('../core.js'),b=C.blank();
  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const at=day+'T00:00:00Z',source='RENPHO · Health Connect';
@@ -42,8 +42,7 @@ test('RENPHO body readings appear separately from historical Tanita estimates',(
  b.scans=[{date:day,kg:88,fat:20,source:'Tanita scan'}];
  const app=boot(JSON.stringify(b));
  assert.match(app.main.innerHTML,/RENPHO body fat/);assert.match(app.main.innerHTML,/18\.2%/);
- app.go('body');assert.match(app.main.innerHTML,/RENPHO · home scale/);assert.match(app.main.innerHTML,/renphoFatChart/);assert.match(app.main.innerHTML,/Tanita body fat/);assert.match(app.main.innerHTML,/Optional Tanita scan/);
- assert.equal(app.writes(),0);
+ app.go('body');assert.match(app.main.innerHTML,/RENPHO · home scale/);assert.match(app.main.innerHTML,/renphoFatChart/);assert.doesNotMatch(app.main.innerHTML,/Tanita|scanForm/);assert.match(app.main.innerHTML,/Estimated lean mass/);assert.equal(app.writes(),1);assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(state.scans)',app.context)),[]);app.go('data');assert.doesNotMatch(app.main.innerHTML,/Tanita|tanitaPhoto/);assert.match(app.main.innerHTML,/Automatic local backups/);const snapshots=JSON.parse(app.extra.get('fitness-dashboard-auto-backups-v1'));assert.equal(snapshots[0].data.scans.length,0);
 });
 test('V5.3 renders compact dashboard insights and detail views without touching storage',()=>{
  const b=boot(null);
@@ -79,3 +78,4 @@ test('V5.5 home and combined training view read the same saved circuit session',
  app.go('strength');assert.match(app.main.innerHTML,/Start workout/);assert.match(app.main.innerHTML,/1 <small>sessions/);
  assert.equal(app.writes(),0);
 });
+
