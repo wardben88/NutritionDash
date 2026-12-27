@@ -1,8 +1,8 @@
-name: Fitness Dashboard Android V5.3
+name: Fitness Dashboard Android V5.5
 on:
   push:
-    branches: [android-auto-sync-v4]
-    paths: ['android/**', '.github/workflows/fitness-android-v4.yml']
+    branches: [main, android-auto-sync-v4]
+    paths: ["index.html", "app.js", "circuit.js", "circuit/**", "style.css", "core.js", "progress.js", "garmin.js", "tanita.js", "manifest.webmanifest", 'android/**', '.github/workflows/fitness-android-v4.yml']
   workflow_dispatch:
 concurrency:
   group: fitness-android-v4-${{ github.ref }}
@@ -34,7 +34,7 @@ jobs:
       - name: Publish APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Fitness-Dashboard-V5.3
+          name: Fitness-Dashboard-V5.5
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - name: Publish SDK signing tool for local signing

@@ -1,20 +1,20 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const sources=['core.js','garmin.js','tanita.js','progress.js','app.js'];
+const sources=['core.js','garmin.js','tanita.js','progress.js','circuit.js','app.js'];
 function boot(seed){
  const main={innerHTML:'',addEventListener(){}},nodes=new Map([['#main',main]]);
  let data=seed,writeCount=0;
- const nav=['overview','training','body','data'].map(page=>({dataset:{page},classList:{toggle(){}},setAttribute(){}}));
+ const nav=['overview','training','body','data','strength'].map(page=>({dataset:{page},classList:{toggle(){}},setAttribute(){}}));
  const fake=()=>({addEventListener(){},classList:{toggle(){}},setAttribute(){}});
  const context=vm.createContext({console,Intl,Date,structuredClone,localStorage:{getItem:()=>data,setItem:(k,v)=>{writeCount++;data=v}},document:{
-  querySelector:s=>nodes.get(s)||null,querySelectorAll:()=>nav,getElementById:()=>null},
-  window:{addEventListener(){},scrollTo(){}},location:{hash:''},navigator:{},requestAnimationFrame:()=>{},setTimeout,clearTimeout,setInterval,clearInterval});
+  querySelector:s=>nodes.get(s)||null,querySelectorAll:()=>nav,getElementById:()=>null,addEventListener(){}},
+  window:{addEventListener(){},scrollTo(){}},location:{hash:''},navigator:{},requestAnimationFrame:()=>{},setTimeout,clearTimeout,setInterval:()=>0,clearInterval:()=>{}});
  nodes.set('#nav',fake());nodes.set('#install',fake());nodes.set('#toast',fake());
  for(const path of sources)vm.runInContext(fs.readFileSync(path,'utf8'),context,{filename:path});
  return {main,context,go:p=>vm.runInContext('go('+JSON.stringify(p)+')',context),writes:()=>writeCount};
 }
 test('empty Home and every detail destination renders without writes',()=>{
  const b=boot(null);assert.match(b.main.innerHTML,/Insufficient data/);
- for(const [p,expected] of Object.entries({training:'Training',performance:'Performance',garmin:'Garmin',nutrition:'Nutrition',body:'Weight &amp; body composition',data:'Import & backup',race:'Race estimate',strength:'Strength training log',trends:'Training &amp; weight trends'})){
+ for(const [p,expected] of Object.entries({training:'Training',performance:'Performance',garmin:'Garmin',nutrition:'Nutrition',body:'Weight &amp; body composition',data:'Import & backup',race:'Race estimate',strength:'Circuit 17 · Strength training',trends:'Training &amp; weight trends'})){
   b.go(p);assert.ok(b.main.innerHTML.includes(expected),p);
  }
  assert.equal(b.writes(),0);b.go('data');for(const id of ['tanitaPhoto','workouts','nutrition','restore','backup','circuitImport'])assert.match(b.main.innerHTML,RegExp('id="'+id+'"'));
@@ -53,4 +53,29 @@ test('V5.3 renders compact dashboard insights and detail views without touching 
  b.go('race');assert.match(b.main.innerHTML,/Race estimate confidence/);
  b.go('data');assert.match(b.main.innerHTML,/Smart reminders/);
  assert.equal(b.writes(),0);
+});
+
+test('V5.4 overview uses actual logs, target ring, wellness and missing activity values without data writes',()=>{
+ const C=require('../core.js'),b=C.blank();
+ const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ b.nutrition=[{date:day,complete:false,kcal:1300,protein:72,carbs:140,fat:50,fiber:null,sodium:null,water:1500}];
+ b.targets={kcal:2600,protein:144,carbs:280,fat:100};
+ b.garminDays=[{date:day,sleepHours:7.5,restingHr:52}];
+ const app=boot(JSON.stringify(b)),html=app.main.innerHTML;
+ assert.equal((html.match(/class="activity-day(?: current)?"/g)||[]).length,7);
+ assert.match(html,/No recorded activity/);assert.match(html,/Incomplete log/);
+ assert.match(html,/--progress:50%/);assert.match(html,/aria-label="1,300 kcal logged"/);
+ assert.match(html,/Logged water <strong>1\.50 L/);assert.match(html,/7\.5 <small>h/);
+ assert.match(html,/52 <small>bpm/);assert.match(html,/Not recorded/);
+ assert.equal(app.writes(),0);
+});
+
+test('V5.5 home and combined training view read the same saved circuit session',()=>{
+ const C=require('../core.js'),b=C.blank(),at=new Date().toISOString();
+ b.circuitSessions=[{at,seconds:600,planned:17,rounds:1,entries:[{round:1,exercise:'Bicep curls',target:'10 reps',resistance:'8 kg',done:true,reps:10,repsOther:null}]}];
+ const app=boot(JSON.stringify(b));
+ assert.match(app.main.innerHTML,/C17 ×1/);
+ app.go('training');assert.match(app.main.innerHTML,/Circuit 17 · Strength/);assert.match(app.main.innerHTML,/0\.17 elapsed/);assert.match(app.main.innerHTML,/separate log/);
+ app.go('strength');assert.match(app.main.innerHTML,/Start workout/);assert.match(app.main.innerHTML,/1 <small>sessions/);
+ assert.equal(app.writes(),0);
 });

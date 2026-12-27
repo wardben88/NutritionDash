@@ -86,7 +86,7 @@ function validCircuits(rows){
      !Array.isArray(h.entries)||!h.entries.length||h.entries.length>51||(h.planned!==null&&h.entries.length>h.planned)||(h.rounds!==null&&h.planned!==null&&h.planned!==h.rounds*17))throw Error('Invalid Circuit 17 session');
   unique.add(h.at);const seen=new Set();
   for(const e of h.entries){
-   if(!e||!circuitInteger(e.round,1,3)||(h.rounds!==null&&e.round>h.rounds)||typeof e.exercise!=='string'||!e.exercise.trim()||e.exercise.length>150||typeof e.target!=='string'||e.target.length>120||typeof e.resistance!=='string'||e.resistance.length>120||typeof e.done!=='boolean'||seen.has(circuitEntryKey(e)))throw Error('Invalid Circuit 17 exercise log');
+   if(!e||!circuitInteger(e.round,1,3)||(h.rounds!==null&&e.round>h.rounds)||typeof e.exercise!=='string'||!e.exercise.trim()||e.exercise.length>150||typeof e.target!=='string'||e.target.length>120||typeof e.resistance!=='string'||e.resistance.length>120||typeof e.done!=='boolean'||(e.reps!==undefined&&e.reps!==null&&!circuitInteger(e.reps,0,999))||(e.repsOther!==undefined&&e.repsOther!==null&&!circuitInteger(e.repsOther,0,999))||seen.has(circuitEntryKey(e)))throw Error('Invalid Circuit 17 exercise log');
    seen.add(circuitEntryKey(e));
   }
  }
@@ -117,7 +117,7 @@ function mergeCircuits(previous,incoming){
   const old=m.get(h.at);
   if(!old){m.set(h.at,h);added++;continue}
   const entries=new Map(old.entries.map(e=>[circuitEntryKey(e),e]));
-  for(const e of h.entries){const p=entries.get(circuitEntryKey(e));entries.set(circuitEntryKey(e),p&&!e.resistance?{...e,resistance:p.resistance}:e)}
+  for(const e of h.entries){const p=entries.get(circuitEntryKey(e));entries.set(circuitEntryKey(e),p?{...p,...e,resistance:e.resistance||p.resistance}:e)}
   const next={...old,...h,planned:h.planned??old.planned,rounds:h.rounds??old.rounds,entries:[...entries.values()]};
   if(JSON.stringify(next)===JSON.stringify(old)){duplicates++;continue}
   m.set(h.at,next);updated++;

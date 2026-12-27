@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store=SyncStore(this)
-        window.statusBarColor=Color.rgb(18,21,29)
+        window.statusBarColor=Color.rgb(16,20,28)
         window.navigationBarColor=Color.rgb(18,21,29)
         web=WebView(this)
         web.setBackgroundColor(Color.rgb(18,21,29))
@@ -250,7 +250,6 @@ class MainActivity : ComponentActivity() {
             store.status("garmin","Disconnected",false);store.status("health","Paused",false)
             NativeSync.schedule(this@MainActivity);refresh()
         }
-        @JavascriptInterface fun circuit()=runOnUiThread { openExternal(Uri.parse("https://circuit-17-strength.trustworthyion32.chatgpt.site")) }
     }
 }
 class PrivacyActivity: ComponentActivity() {
@@ -258,7 +257,7 @@ class PrivacyActivity: ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContentView(ScrollView(this).apply { addView(TextView(context).apply {
             setPadding(30,40,30,40);textSize=17f
-            text="Fitness Dashboard • Privacy\n\nHealth Connect permissions are read-only. Food, weight and RENPHO body fat are imported into private storage on your phone to populate your dashboard. Background access is optional for scheduled sync. Health Connect data is not transmitted to any server, analytics service or GitHub. Garmin sync contacts Garmin's official API using your encrypted key. You can pause sync, revoke permissions through Android settings, export a private backup or clear dashboard records. Circuit 17 and external websites open separately in your browser."
+            text="Fitness Dashboard • Privacy\n\nHealth Connect permissions are read-only. Food, weight and RENPHO body fat are imported into private storage on your phone to populate your dashboard. Background access is optional for scheduled sync. Health Connect data is not transmitted to any server, analytics service or GitHub. Garmin sync contacts Garmin's official API using your encrypted key. You can pause sync, revoke permissions through Android settings, export a private backup or clear dashboard records. Circuit 17 workouts are saved locally with your other dashboard records; external websites may open in your browser."
         }) })
     }
 }

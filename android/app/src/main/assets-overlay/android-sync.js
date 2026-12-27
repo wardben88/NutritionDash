@@ -15,7 +15,7 @@ function syncPanel(){
     '<div class="row"><button id="androidHealthConnect" class="subtle">'+(s.healthConnected?'Manage permissions':'Connect Health Connect')+'</button>'+(s.healthConnected?'<button id="androidHealthDisconnect" class="subtle">Pause</button>':'')+'</div>'+
     '<p class="note">Enable Cronometer food sharing and RENPHO weight/body fat sharing in Health Connect. Tap Manage permissions after updating to allow Body fat. Food logs are marked unconfirmed because diary completeness is not shared.</p>'+
     '<div class="row" style="margin-top:12px"><label><input id="androidAuto" type="checkbox" '+(s.auto?'checked':'')+'> Background sync</label><button id="androidSyncNow" '+(s.busy?'disabled':'')+'>Sync now</button></div>'+
-    '<p class="note">TrainingPeaks plans and Circuit 17 detailed sessions still use the existing imports. Tanita scans are optional and separate from RENPHO. New Garmin activities feed the training views and race estimates without duplicating matching TrainingPeaks workouts.</p>';
+    '<p class="note">TrainingPeaks plans use the existing imports. Circuit 17 workouts save directly to this app. Tanita scans are optional and separate from RENPHO. New Garmin activities feed the training views and race estimates without duplicating matching TrainingPeaks workouts.</p>';
   container.querySelector('#androidGarminConnect').onclick=()=>AndroidSync.connectGarmin();
   container.querySelector('#androidGarminDisconnect')?.addEventListener('click',()=>AndroidSync.disconnectGarmin());
   container.querySelector('#androidHealthConnect').onclick=()=>AndroidSync.connectHealth();
@@ -47,7 +47,6 @@ const btn=document.querySelector('#nativeSyncButton');
 if(btn){btn.hidden=false;btn.onclick=()=>{go('data');document.querySelector('#androidSyncPanel')?.scrollIntoView({block:'start'});};}
 document.addEventListener('click',e=>{
   if(e.target.closest('#backup')){e.preventDefault();e.stopImmediatePropagation();AndroidSync.backup(JSON.stringify(state,null,2));}
-  if(e.target.closest('.circuit-link')){e.preventDefault();e.stopImmediatePropagation();AndroidSync.circuit();}
 },true);
 window.finishNativeTrainingPeaksImport=function(){
   try {
