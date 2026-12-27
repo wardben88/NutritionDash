@@ -1,0 +1,124 @@
+/* V6: private, offline TrainingPeaks plan calendar and evidence-based review.
+   Plan snapshots are independent from actual history. Never generate a training plan. */
+(function(root){
+'use strict';
+const C=typeof module==='object'&&module.exports?require('./core.js'):root.Core;
+const sum=(a,k)=>a.reduce((s,x)=>s+(x[k]>0?x[k]:0),0);
+const dayRange=(start,end)=>Array.from({length:C.day(end)-C.day(start)+1},(_,i)=>C.fromDay(C.day(start)+i));
+const finite=v=>typeof v==='number'&&Number.isFinite(v);
+const sport=t=>({swim:'Swim',swimming:'Swim',bike:'Bike',cycling:'Bike',ride:'Bike',run:'Run',running:'Run',strength:'Strength',weights:'Strength','weight training':'Strength','day off':'Day Off',rest:'Day Off'}[String(t||'').trim().toLowerCase()]||String(t||'Other').trim());
+const isPlan=w=>w.planned>0||w.plannedDistance>0||sport(w.type)==='Day Off';
+const field=(r,k,max)=>String(r[k]||'').trim().slice(0,max);
+function parsePlan(txt,start,end,at=new Date().toISOString()){
+ if(!C.iso(start)||!C.iso(end)||start>end||C.day(end)-C.day(start)>365)throw Error('Choose a valid import date range of up to 366 days');
+ const {heads,rows}=C.csv(txt);
+ if(!['WorkoutDay','WorkoutType'].every(k=>heads.includes(k))||!['PlannedDuration','PlannedDistanceInMeters'].some(k=>heads.includes(k)))throw Error('Use a TrainingPeaks CSV or the plan template with planned duration in hours and/or distance in metres');
+ const byDay=new Map(dayRange(start,end).map(date=>[date,[]]));let skipped=0,duplicates=0,count=0;
+ for(const r of rows){
+  if(!r||!C.iso(r.WorkoutDay)||!r.WorkoutType?.trim())throw Error('Invalid plan CSV row; check date (YYYY-MM-DD) and workout type');
+  if(!byDay.has(r.WorkoutDay)){skipped++;continue}
+  const type=sport(r.WorkoutType),planned=C.num(r.PlannedDuration),plannedDistance=C.num(r.PlannedDistanceInMeters);
+  // Reject malformed populated numeric fields rather than silently dropping them.
+  if((r.PlannedDuration?.trim()&&planned===null)||(r.PlannedDistanceInMeters?.trim()&&plannedDistance===null)||planned>24||plannedDistance>1000000)throw Error('Invalid planned duration or distance on '+r.WorkoutDay);
+  const e={type,title:field(r,'Title',300)||type,planned,plannedDistance,description:field(r,'WorkoutDescription',12000),coachComments:field(r,'CoachComments',12000)};
+  if(!isPlan(e)){skipped++;continue}
+  const a=byDay.get(r.WorkoutDay);
+  if(a.some(x=>JSON.stringify(x)===JSON.stringify(e))){duplicates++;continue}
+  a.push(e);count++;
+ }
+ if(!count)throw Error('No planned sessions or explicit rest days in this date range. Your existing schedule has not been changed.');
+ const days=[...byDay].map(([date,entries])=>({date,entries,at,source:'TrainingPeaks plan import'}));
+ C.validPlanDays(days);
+ return {days,count,skipped,duplicates,empty:days.filter(x=>!x.entries.length).length};
+}
+function mergePlan(old,days){
+ C.validPlanDays(days);const m=new Map((old||[]).map(x=>[x.date,x]));
+ for(const d of days)m.set(d.date,d);
+ return C.validPlanDays([...m.values()].sort((a,b)=>a.date.localeCompare(b.date)));
+}
+function planFor(state,date){
+ const snap=(state.planDays||[]).find(x=>x.date===date);
+ if(snap)return {date,known:true,source:snap.source,at:snap.at,entries:snap.entries};
+ const entries=state.workouts.filter(w=>w.date===date&&isPlan(w)).map(w=>({type:sport(w.type),title:w.title||sport(w.type),planned:w.planned,plannedDistance:w.plannedDistance,description:w.description||'',coachComments:w.coachComments||''}));
+ return {date,known:entries.length>0,source:entries.length?'TrainingPeaks workouts CSV':null,at:null,entries};
+}
+function calendar(state,activity,start,end,today){
+ const rows=activity.filter(w=>w.date<=today&&w.hours>0&&sport(w.type)!=='Day Off');
+ const byDate=new Map();for(const r of rows){if(!byDate.has(r.date))byDate.set(r.date,[]);byDate.get(r.date).push(r)}
+ return dayRange(start,end).map(date=>{
+  const p=planFor(state,date),completed=byDate.get(date)||[];
+  const types=[...new Set([...p.entries.map(e=>sport(e.type)),...completed.map(e=>sport(e.type))])].filter(t=>t!=='Day Off');
+  const groups=types.map(type=>{
+   const entries=p.entries.filter(e=>sport(e.type)===type),actual=completed.filter(e=>sport(e.type)===type);
+   const goal=sum(entries,'planned'),distance=sum(entries,'plannedDistance'),hours=sum(actual,'hours'),km=sum(actual,'distance');
+   return {type,entries,actual,goal:goal||null,distance:distance||null,hours:actual.length?hours:null,actualDistance:km||null,credit:date<today&&goal>0?Math.min(goal,hours):null};
+  });
+  const strength=(state.circuitSessions||[]).filter(h=>localDay(h.at)===date&&date<=today&&h.entries.some(e=>e.done));
+  return {...p,groups,completed,strength,rest:p.entries.some(e=>sport(e.type)==='Day Off')&&!p.entries.some(e=>sport(e.type)!=='Day Off'),hours:sum(p.entries,'planned')||null,hasFuture:date>today};
+ });
+}
+function localDay(at){const parts=new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(at));return ['year','month','day'].map(k=>parts.find(p=>p.type===k).value).join('-')}
+function compliance(state,activity,start,end,today){
+ const days=calendar(state,activity,start,end,today),elapsed=days.filter(d=>d.date<today);
+ const groups=elapsed.flatMap(d=>d.groups),goal=sum(groups,'goal'),credited=sum(groups,'credit');
+ const known=elapsed.filter(d=>d.known).length;
+ return {days,goal:goal||null,credited:goal?credited:null,ratio:goal>0?credited/goal:null,known,elapsed:elapsed.length,plannedSessions:elapsed.flatMap(d=>d.entries).filter(e=>sport(e.type)!=='Day Off').length,actualHours:sum(elapsed.flatMap(d=>d.completed),'hours')||null};
+}
+// Synthetic daily discipline rows are only for plan-credit comparisons; never write them as actuals.
+function historyRows(state,activity){
+ const snapshots=new Map((state.planDays||[]).map(d=>[d.date,d]));
+ const rows=activity.filter(w=>!snapshots.has(w.date)||w.hours>0).map(w=>snapshots.has(w.date)?{...w,planned:null,plannedDistance:null}:w);
+ for(const d of snapshots.values())for(const e of d.entries)rows.push({...e,date:d.date,hours:null,distance:null,tss:null,intensity:null,power:null,hr:null,maxHr:null,source:d.source,planSnapshot:true});
+ return rows;
+}
+function creditRows(state,activity,end,days=56){
+ const start=C.fromDay(C.day(end)-days),all=calendar(state,activity,start,end,end);
+ return all.flatMap(d=>d.groups.filter(g=>g.goal>0||g.hours>0).map(g=>({date:d.date,type:g.type,title:'Daily discipline total',planned:g.goal,hours:g.hours})));
+}
+function readiness(state,activity,end,recovery){
+ const keys=recovery.signals.filter(s=>s.usable),flags=keys.filter(s=>s.flag),reported=recovery.readiness;
+ // Use Garmin's recorded score only; do not invent a proxy percentage from sparse data.
+ const measured=reported&&reported.date===end?reported.value:null;
+ const kind=flags.length?'caution':keys.filter(s=>['sleepHours','restingHr'].includes(s.key)).length===2?'good':'neutral';
+ return {kind,label:flags.length?'Review recovery':kind==='good'?'Near personal baseline':'Limited recovery evidence',score:measured,scoreDate:reported?.date||null,signals:recovery.signals,reason:flags.length?recovery.reason:kind==='good'?'Recent sleep and resting pulse are near your recorded baseline. This is not clearance to train.':recovery.reason};
+}
+function todayAdvice(state,activity,end,r){
+ const days=calendar(state,activity,end,C.fromDay(C.day(end)+2),end),d=days[0],tomorrow=days[1];
+ const items=[],hasStrength=d.entries.some(e=>sport(e.type)==='Strength'),endurance=d.entries.filter(e=>['Swim','Bike','Run'].includes(sport(e.type))),long=endurance.some(e=>e.planned>=1.5)||tomorrow.entries.some(e=>['Bike','Run'].includes(sport(e.type))&&e.planned>=2);
+ const todayComplete=d.completed.length>0;
+ if(!d.known)items.push('No plan entries for today are available. Check TrainingPeaks before deciding what to train.');
+ else if(d.rest)items.push('Your imported plan lists a rest day. Keep it as scheduled; do not fill it with extra training automatically.');
+ else if(!d.entries.length)items.push('No sessions were listed for today in the imported range. Check TrainingPeaks if the schedule has changed.');
+ else items.push(todayComplete?'Review the recorded activities against today’s TrainingPeaks sessions; matching is by date and discipline.':'Follow today’s imported TrainingPeaks sessions and coach instructions.');
+ if(r.kind==='caution')items.push('Recovery changes are flagged. Review the evidence and check with your coach before increasing effort.');
+ else if(r.kind==='neutral')items.push('Recovery evidence is limited; missing data is not evidence of readiness.');
+ if(hasStrength)items.push('Strength is already in your plan. Use Circuit 17 only if it matches the prescribed session.');
+ else if(d.rest||long||r.kind==='caution'||!d.known||!tomorrow.known)items.push('Avoid automatically adding Circuit 17 around rest, long sessions, recovery flags or an incomplete schedule.');
+ else items.push('If your coach has included strength elsewhere, review Circuit 17 as an option without adding unscheduled load.');
+ const hours=sum(endurance,'planned');
+ if(hours>0&&endurance.some(e=>e.planned>=1))items.push('Plan fuelling and hydration around your longer scheduled session; use your established strategy and practise race-day nutrition.');
+ else if(endurance.length)items.push('Review fuelling and hydration for the planned session, independent of weight goals.');
+ const food=state.nutrition.find(x=>x.date===end&&x.complete);
+ if(!food)items.push('Today’s nutrition diary is not confirmed complete. Avoid interpreting partial intake as a deficit.');
+ return {today:d,tomorrow,items,hours,hasStrength};
+}
+function coverage(state,today){
+ const days=(state.planDays||[]).filter(d=>d.date>=today),legacy=state.workouts.filter(w=>w.date>=today&&isPlan(w));
+ const dates=[...days.map(d=>d.date),...legacy.map(w=>w.date)].sort();
+ const latest=(state.planDays||[]).map(x=>x.at).sort().at(-1)||null;
+ return {through:dates.at(-1)||null,latest,known:planFor(state,today).known};
+}
+function raceRange(race,activity,end){
+ // A transparent range of extrapolations from qualifying recent recorded sessions;
+ // not statistical confidence or a predicted finish time.
+ const first=C.day(end)-56;
+ return race.legs.map(l=>{
+  const rows=activity.filter(w=>w.type===l.sport&&w.date<=end&&C.day(w.date)>=first&&w.hours>0&&w.distance>=l.km*1000/3);
+  const speeds=rows.map(w=>w.distance/1000/w.hours).filter(v=>finite(v)&&v>0&&(l.sport==='Swim'?v>=.5&&v<=10:l.sport==='Bike'?v>=8&&v<=65:v>=3&&v<=25));
+  const times=speeds.map(v=>l.km/v*60).sort((a,b)=>a-b);
+  return {sport:l.sport,min:times.length>=2?times[0]:null,max:times.length>=2?times.at(-1):null,count:times.length};
+ });
+}
+const api={historyRows,parsePlan,mergePlan,planFor,calendar,compliance,creditRows,readiness,todayAdvice,coverage,raceRange,sport};
+if(typeof module==='object'&&module.exports)module.exports=api;else root.Coach=api;
+})(globalThis);

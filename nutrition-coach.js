@@ -1,0 +1,94 @@
+/* V7.1. Local, read-only assessment; targets are fuelling guides, never calorie limits.
+ * Source: Thomas et al. Nutrition and Athletic Performance (2016), table p.508 and
+ * AIS Sports Gels infographic; IOC REDs consensus (2023). See V7.1-NOTES.md.
+ */
+(function(root){
+'use strict';
+const C=typeof module==='object'&&module.exports?require('./core.js'):root.Core;
+const A=typeof module==='object'&&module.exports?require('./coach.js'):root.Coach;
+const P=typeof module==='object'&&module.exports?require('./progress.js'):root.Progress;
+const LABELS=['Rest / light','Moderate','Long / multiple sessions','Very long'];
+const KEYS=['kcal','protein','carbs','fat'];
+const positive=x=>typeof x==='number'&&Number.isFinite(x)&&x>0;
+const sum=(rows,k)=>rows.reduce((s,r)=>s+(positive(r[k])?r[k]:0),0);
+const mean=(rows,k)=>rows.length?sum(rows,k)/rows.length:null;
+const add=(date,n)=>C.fromDay(C.day(date)+n);
+const round5=x=>Math.round(x/5)*5;
+function settings(state){return state.nutritionCoach||C.defaultNutritionCoach()}
+function dayLoad(state,activity,date,today){
+ const d=A.calendar(state,activity,date,date,today)[0];
+ // The plan and actual sessions may refer to the same workout: compare discipline totals,
+ // using the larger, never add planned plus actual. Multiple planned sessions are retained.
+ const groups=d.groups.map(g=>({...g,load:Math.max(g.goal||0,g.hours||0)}));
+ const planned=sum(groups,'goal'),actual=sum(groups,'hours'),hours=sum(groups,'load');
+ const unknown=d.entries.some(e=>A.sport(e.type)!=='Day Off'&&!positive(e.planned));
+ const explicitRest=d.rest&&!actual&&!d.strength.length;
+ const active=d.entries.filter(e=>A.sport(e.type)!=='Day Off');
+ const hard=active.some(e=>/\b(intervals?|threshold|tempo|vo2|race pace|hill reps|hard effort)\b/i.test(e.title+' '+e.description));
+ const multiple=active.length>1||groups.filter(g=>g.load>0).length>1;
+ const known=d.known&&!unknown&&(active.length>0||d.rest);
+ let tier=hours>=4?3:hours>=1.5||multiple?2:hours>=.75||hard?1:0;
+ if(d.strength.length&&!groups.some(g=>g.type==='Strength'))tier=Math.max(tier,1);
+ if(hard)tier=Math.max(tier,1);
+ // No plan or incomplete duration cannot certify a light day. Keep guidance qualitative.
+ if(!known)tier=null;
+ return {date,plan:d,planned,actual,hours,groups,tier,unknown,known,explicitRest,hard,multiple};
+}
+function weekReview(state,activity,today,recovery){
+ // Compare closed calendar weeks of seven rolling days; no partial current-day intake.
+ const weights=P.weightRecords(state),composition=P.composition(state,today),food=state.nutrition||[];
+ const window=(rows,i)=>rows.filter(r=>r.date>=add(today,-7*(i+1))&&r.date<=add(today,-1-7*i));
+ const periods=[0,1].map(i=>{
+  const w=window(weights,i),f=window(composition.fats,i),log=window(food,i).filter(r=>r.complete&&positive(r.kcal));
+  const start=add(today,-7*(i+1)),end=add(today,-1-7*i);
+  const days=A.calendar(state,activity,start,end,today),p=sum(days,'hours');
+  return {start,end,weight:w.length>=4?mean(w,'kg'):null,weightCount:w.length,
+   fat:f.length>=4?mean(f,'fat'):null,fatCount:f.length,complete:log.length,energy:log.length?mean(log,'kcal'):null,
+   planned:p||null,actual:sum(days.flatMap(d=>d.completed),'hours')||null,
+   planKnown:days.filter(d=>d.known).length};
+ });
+ const [current,prior]=periods,delta=current.weight!=null&&prior.weight!=null?current.weight-prior.weight:null,
+ fatDelta=current.fat!=null&&prior.fat!=null?current.fat-prior.fat:null,s=settings(state);
+ const faster=delta!=null&&delta<-(s.lossRate+.15),reached=current.weight!=null&&s.weightGoal!=null&&current.weight<=s.weightGoal;
+ const recoveryFlag=recovery?.kind==='caution',lowCoverage=current.complete<5||prior.complete<5||delta==null;
+ const heavy=current.actual!=null&&prior.actual!=null&&current.actual>prior.actual*1.25;
+ const flags=[];
+ if(faster)flags.push('Weight is falling faster than your stated preference. Review energy intake and recovery; do not reduce food.');
+ if(reached)flags.push('Your recent weight average is at or below your stated goal. Discuss maintenance rather than further weight loss.');
+ if(recoveryFlag)flags.push('Recent recovery or training-load changes need attention. Prioritise food, rest and professional advice.');
+ if(heavy)flags.push('Recorded training volume has increased. Review fuelling for the added work.');
+ if(lowCoverage)flags.push('Not enough complete diary and weigh-in data to evaluate the trend confidently.');
+ if(!flags.length)flags.push('Review the two-week trend with your sports dietitian. No calorie reduction is initiated by the app.');
+ return {current,prior,delta,fatDelta,faster,reached,recoveryFlag,lowCoverage,heavy,flags,
+  protect:!!(faster||reached||recoveryFlag||heavy)};
+}
+function during(e){
+ const hours=e.hours,type=e.type;
+ if(!positive(hours))return {text:'Duration unavailable — confirm your session and fuel plan.',range:null};
+ if(!['Bike','Run','Swim','Brick'].includes(type))return {text:'Follow your session-specific food and hydration plan.',range:null};
+ if(hours<1)return {text:'For shorter sessions, follow your usual fuel and hydration plan; harder sessions may benefit from carbohydrate.',range:null};
+ const range=hours>=2.5?[60,90]:[30,60];
+ return {range,total:range.map(x=>Math.round(hours*x)),text:(type==='Swim'?'Plan safe access to drinks and fuel at breaks. ':'')+(hours>=2.5?'Build tolerance gradually; higher intakes require a practised strategy. ':'')+'General sports-fuelling reference, not a maximum.'};
+}
+function dayPlan(state,activity,date,today,recovery,review=weekReview(state,activity,today,recovery)){
+ const s=settings(state),d=dayLoad(state,activity,date,today),next=dayLoad(state,activity,add(date,1),today),prev=dayLoad(state,activity,add(date,-1),today);
+ let tier=d.tier,reason=[];
+ if(s.fuelPriority&&tier!=null){
+  if((next.tier??-1)>=2||(prev.tier??-1)>=2){tier=Math.max(tier,1);reason.push('Fuel a demanding session nearby in the calendar.')}
+  if(s.weekly&&review.protect){tier=Math.min(3,tier+1);reason.push('Weekly review: prioritise recovery and additional fuelling.')}
+ }
+ const weight=P.composition(state,today).averages[0].weight;
+ const kg=weight.count>=1?weight.value:null;
+ const ref=s.adaptive&&tier!=null&&kg?{carbs:[[3,5],[5,7],[6,10],[8,12]][tier].map(x=>round5(kg*x)),protein:[1.2,2].map(x=>round5(kg*x))}:null;
+ const profile=s.adaptive&&tier!=null&&s.approved?s.profiles[tier]:null;
+ // Templates are total-day values, including exercise fuel. No exercise calories or
+ // macro fuel estimates are added to them (or to food logs).
+ const targets=profile&&KEYS.every(k=>positive(profile[k]))?profile:null;
+ const sessions=d.plan.entries.filter(e=>A.sport(e.type)!=='Day Off').map(e=>({...e,type:A.sport(e.type),hours:e.planned}));
+ if(!sessions.length&&d.plan.completed.length)for(const a of d.plan.completed)sessions.push({...a,completed:true});
+ const diary=date<=today?(state.nutrition||[]).find(r=>r.date===date)||null:null;
+ return {...d,s,tier,reason,ref,kg,weightCount:weight.count,targets,sessions:sessions.map(e=>({...e,fuel:during(e)})),diary,next,review};
+}
+const api={LABELS,KEYS,settings,dayLoad,dayPlan,weekReview,during,add};
+if(typeof module==='object'&&module.exports)module.exports=api;else root.NutritionCoach=api;
+})(globalThis);

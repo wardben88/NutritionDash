@@ -62,3 +62,4 @@ test('all insight calculations are read-only',()=>{
  P.recovery([],s.workouts,end);P.weeklyReview(s.workouts,s.workouts,[],end);P.bestSessions(s.workouts,end);P.reminders(s,end);
  assert.equal(JSON.stringify(s),before);
 });
+

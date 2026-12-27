@@ -10,21 +10,52 @@ const WORKOUT_TEXT={description:'WorkoutDescription',coachComments:'CoachComment
 const NUTRIENTS=[
  ['fiber','Fibre','g','Fiber (g)'],['sodium','Sodium','mg','Sodium (mg)'],['water','Logged water','g','Water (g)'],['potassium','Potassium','mg','Potassium (mg)'],['magnesium','Magnesium','mg','Magnesium (mg)'],['calcium','Calcium','mg','Calcium (mg)'],['iron','Iron','mg','Iron (mg)'],['vitaminD','Vitamin D','IU','Vitamin D (IU)'],['caffeine','Caffeine','mg','Caffeine (mg)'],['omega3','Omega-3','g','Omega-3 (g)'],['vitaminC','Vitamin C','mg','Vitamin C (mg)'],['b12','Vitamin B12','µg','B12 (Cobalamin) (µg)'],['folate','Folate','µg','Folate (µg)'],['zinc','Zinc','mg','Zinc (mg)'],['saturatedFat','Saturated fat','g','Saturated (g)'],['addedSugar','Added sugar','g','Added Sugars (g)']
 ];
-const SCAN_EXTRA=['bmi','metabolicAge','bone','bodyProtein','waterPct','ecw','icw','ecwPct','leftArmMuscle','rightArmMuscle','leftLegMuscle','rightLegMuscle','trunkMuscle','leftArmFatPct','rightArmFatPct','leftLegFatPct','rightLegFatPct','trunkFatPct','leftArmFatKg','rightArmFatKg','leftLegFatKg','rightLegFatKg','trunkFatKg'];
 const enrich=(old,newRow)=>({...old,...Object.fromEntries(Object.entries(newRow).filter(([,v])=>v!==null&&v!==undefined&&v!==''))});
 function workouts(txt){let {heads,rows}=csv(txt);if(!['WorkoutDay','WorkoutType','TimeTotalInHours'].every(x=>heads.includes(x)))throw Error('Not a TrainingPeaks workouts.csv export');let bad=0,out=[];for(const r of rows){if(!r||!iso(r.WorkoutDay)||!r.WorkoutType){bad++;continue}let w={date:r.WorkoutDay,type:r.WorkoutType.trim(),title:(r.Title||'').trim(),hours:num(r.TimeTotalInHours),planned:num(r.PlannedDuration),distance:num(r.DistanceInMeters),plannedDistance:num(r.PlannedDistanceInMeters),tss:num(r.TSS),intensity:num(r.IF),power:num(r.PowerAverage),hr:num(r.HeartRateAverage),maxHr:num(r.HeartRateMax),source:'TrainingPeaks'};for(let [k,h] of Object.entries(WORKOUT_NUM)){let v=num(r[h]);if(v!==null)w[k]=v}for(let [k,h] of Object.entries(WORKOUT_TEXT)){if(r[h]?.trim())w[k]=r[h].trim()}out.push(w)}return {out,bad}}
-function nutrition(txt){let {heads,rows}=csv(txt);if(!['Date','Energy (kcal)','Completed'].every(x=>heads.includes(x)))throw Error('Not a Cronometer dailysummary.csv export');let out=[],bad=0;for(const r of rows){if(!r||!iso(r.Date)){bad++;continue}let row={date:r.Date,kcal:num(r['Energy (kcal)']),protein:num(r['Protein (g)']),carbs:num(r['Carbs (g)']),fat:num(r['Fat (g)']),fiber:num(r['Fiber (g)']),sodium:num(r['Sodium (mg)']),complete:/^(true|yes|1)$/i.test(r.Completed.trim()),source:'Cronometer'};for(let [k,, ,h] of NUTRIENTS){let v=num(r[h]);if(v!==null)row[k]=v}out.push(row)}return {out,bad}}
-const blank=()=>({version:1,workouts:[],nutrition:[],weights:[],scans:[],targets:{kcal:null,protein:null,carbs:null,fat:null},imports:[],benchmarks:[]});
+const blank=()=>({version:1,workouts:[],nutrition:[],weights:[],scans:[],targets:{kcal:null,protein:null,carbs:null,fat:null},nutritionCoach:defaultNutritionCoach(),imports:[],benchmarks:[]});
 const key=w=>JSON.stringify([w.date,w.type,w.title]);
 const fingerprint=w=>JSON.stringify([w.date,w.type,w.title,w.hours,w.planned,w.distance,w.plannedDistance,w.tss,w.intensity,w.power,w.hr]);
 function mergeWorkouts(existing,incoming){let out=[...existing],added=0,updated=0,duplicates=0,ambiguous=0;let groups=new Map;for(let w of incoming){let k=key(w);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(w)}for(let [k,ws] of groups){let old=out.filter(w=>key(w)===k);let seen=new Set;for(let w of ws){if(seen.has(fingerprint(w))){duplicates++;continue}seen.add(fingerprint(w));let exact=out.find(x=>fingerprint(x)===fingerprint(w));if(exact){let enriched=enrich(exact,w);if(JSON.stringify(enriched)!==JSON.stringify(exact)){out[out.indexOf(exact)]=enriched;updated++}else duplicates++;continue}let candidate=old.length===1&&ws.length===1?old[0]:null;
 // Update a planned record only when the single matching actual session arrives, or enrich a matching actual record with the same duration/distance.
-if(candidate&&candidate.hours>0&&!(w.hours>0)&&w.planned===candidate.planned){duplicates++;continue}if(candidate&&((!(candidate.hours>0)&&w.hours>0)||(candidate.hours>0&&w.hours===candidate.hours&&w.distance===candidate.distance))){out[out.indexOf(candidate)]={...candidate,...Object.fromEntries(Object.entries(w).filter(([,v])=>v!==null))};updated++}else{if(old.length&&ws.length===1)ambiguous++;out.push(w);added++}}}return {out,added,updated,duplicates,ambiguous}}
-function mergeDays(old,items){let m=new Map(old.map(x=>[x.date,x])),added=0,updated=0,duplicates=0;for(let x of items){let prev=m.get(x.date);if(!prev){m.set(x.date,x);added++}else if(JSON.stringify(prev)===JSON.stringify(x)){duplicates++}else if(prev.complete===true&&x.complete===false){duplicates++}else{let merged=enrich(prev,x);if(x.source==='Cronometer'&&x.complete!==prev.complete){merged={...x};for(let [k] of NUTRIENTS){if(merged[k]===undefined&&prev[k]!==undefined&&prev.complete===x.complete)merged[k]=prev[k]}}if(JSON.stringify(merged)===JSON.stringify(prev))duplicates++;else{m.set(x.date,merged);updated++}}}return {out:[...m.values()],added,updated,duplicates}}
-function validBackup(b){if(!b||b.version!==1)throw Error('Unsupported backup version');for(let k of ['workouts','nutrition','weights','scans','imports'])if(!Array.isArray(b[k]))throw Error('Missing '+k);const numeric=(v,nullable=true)=>nullable&&v===null||typeof v==='number'&&Number.isFinite(v)&&v>=0;const dates=a=>a.every(x=>x&&iso(x.date));for(let k of ['workouts','nutrition','weights','scans'])if(!dates(b[k]))throw Error('Invalid dates in '+k);if(b.benchmarks===undefined)b.benchmarks=[];if(!Array.isArray(b.benchmarks)||!dates(b.benchmarks)||!b.benchmarks.every(x=>BENCH_KEYS.every(k=>x[k]===undefined||x[k]===null||typeof x[k]==='number'&&Number.isFinite(x[k])&&x[k]>0&&x[k]<=LIMITS[k])&&BENCH_KEYS.some(k=>x[k]>0))||new Set(b.benchmarks.map(x=>x.date)).size!==b.benchmarks.length)throw Error('Invalid performance benchmarks');if(!b.workouts.every(x=>(x.maxHr===undefined||numeric(x.maxHr))&&Object.keys(WORKOUT_NUM).every(k=>x[k]===undefined||numeric(x[k]))&&Object.keys(WORKOUT_TEXT).every(k=>x[k]===undefined||typeof x[k]==='string')&&typeof x.type==='string'&&typeof x.title==='string'&&['hours','planned','distance','plannedDistance','tss','intensity','power','hr'].every(k=>numeric(x[k]))))throw Error('Invalid workouts');if(!b.nutrition.every(x=>typeof x.complete==='boolean'&&['kcal','protein','carbs','fat','fiber','sodium'].every(k=>numeric(x[k]))&&NUTRIENTS.every(([k])=>x[k]===undefined||numeric(x[k]))))throw Error('Invalid nutrition');if(!b.weights.every(x=>numeric(x.kg,false)&&x.kg>0))throw Error('Invalid weights');if(!b.scans.every(x=>numeric(x.kg,false)&&x.kg>0&&numeric(x.fat,false)&&x.fat>0&&x.fat<100&&['fatMass','ffm','muscle','water','bmr','visceral','height',...SCAN_EXTRA].every(k=>x[k]===undefined||numeric(x[k]))))throw Error('Invalid scans');if(!b.targets||!['kcal','protein','carbs','fat'].every(k=>numeric(b.targets[k])))throw Error('Invalid targets');if(!b.imports.every(x=>x&&typeof x.name==='string'&&typeof x.at==='string'&&typeof x.message==='string'))throw Error('Invalid history');for(const [list,key,max] of [['renphoWeights','kg',500],['renphoBodyFat','fat',100]]){
+if(candidate&&candidate.hours>0&&!(w.hours>0)&&w.planned===candidate.planned){duplicates++;continue}if(candidate&&!(candidate.hours>0)&&!(w.hours>0)&&w.planned>0&&candidate.planned>0){out[out.indexOf(candidate)]=enrich(candidate,w);updated++;continue}if(candidate&&((!(candidate.hours>0)&&w.hours>0)||(candidate.hours>0&&w.hours===candidate.hours&&w.distance===candidate.distance))){out[out.indexOf(candidate)]={...candidate,...Object.fromEntries(Object.entries(w).filter(([,v])=>v!==null))};updated++}else{if(old.length&&ws.length===1)ambiguous++;out.push(w);added++}}}return {out,added,updated,duplicates,ambiguous}}
+// V5.8: compatibility with v1 backups; discard retired scan measurements and their import metadata.
+function removeRetiredScans(b){
+ b.scans=[];
+ b.weights=b.weights.filter(r=>!/tanita|body scan/i.test(String(r.source||'')));
+ b.imports=b.imports.filter(r=>!/^tanita\b/i.test(r.name));
+ return b;
+}
+// V6 plan snapshots cover explicit dates and do not replace historical activity records.
+function validPlanDays(rows){
+ if(!Array.isArray(rows)||rows.length>4000)throw Error('Invalid plan days');
+ const seen=new Set(),text=(x,n)=>typeof x==='string'&&x.length<=n,number=(v,max)=>v===null||typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=max;
+ for(const d of rows){
+  if(!d||!iso(d.date)||seen.has(d.date)||!['TrainingPeaks plan import','TrainingPeaks calendar subscription'].includes(d.source)||typeof d.at!=='string'||!Number.isFinite(Date.parse(d.at))||!Array.isArray(d.entries)||d.entries.length>30)throw Error('Invalid plan day');
+  seen.add(d.date);
+  for(const e of d.entries)if(!e||!text(e.type,100)||!e.type.trim()||!text(e.title,300)||!text(e.description,12000)||!text(e.coachComments,12000)||!number(e.planned,24)||!number(e.plannedDistance,1000000)||!(e.planned>0||e.plannedDistance>0||e.type==='Day Off'||d.source==='TrainingPeaks calendar subscription'))throw Error('Invalid planned session');
+ }
+ return rows;
+}
+// Optional V7.1 settings live inside the existing v1 backup and do not rewrite logs.
+const defaultNutritionCoach=()=>({weightGoal:82,bodyFatGoal:null,lossRate:.4,adaptive:true,fuelPriority:true,weekly:true,approved:false,profiles:Array.from({length:4},()=>({kcal:null,protein:null,carbs:null,fat:null}))});
+function validNutritionCoach(v){
+ if(!v||typeof v!=='object'||Array.isArray(v))throw Error('Invalid nutrition coach settings');
+ const inRange=(x,lo,hi)=>x===null||typeof x==='number'&&Number.isFinite(x)&&x>=lo&&x<=hi;
+ if(!inRange(v.weightGoal,30,300)||!inRange(v.bodyFatGoal,3,70)||!inRange(v.lossRate,0,1)||v.lossRate===null||!['adaptive','fuelPriority','weekly','approved'].every(k=>typeof v[k]==='boolean')||!Array.isArray(v.profiles)||v.profiles.length!==4)throw Error('Invalid nutrition coach goals');
+ const fields=['kcal','protein','carbs','fat'],limits=[[1,15000],[1,600],[1,2000],[1,700]];
+ for(const t of v.profiles){
+  if(!t||!fields.every((k,i)=>inRange(t[k],...limits[i])))throw Error('Invalid nutrition profile');
+  const filled=fields.filter(k=>t[k]!==null).length;
+  if(filled&&filled!==4)throw Error('Enter all four daily targets or leave the profile blank');
+ }
+ // A greater load may never select a lower target than a previously configured profile.
+ for(let i=0;i<4;i++)for(let j=i+1;j<4;j++)for(const k of fields)if(v.profiles[i][k]!=null&&v.profiles[j][k]!=null&&v.profiles[j][k]<v.profiles[i][k])throw Error('Higher-load profiles must not reduce energy or macros');
+ return v;
+}
+function validBackup(b){if(!b||b.version!==1)throw Error('Unsupported backup version');for(let k of ['workouts','nutrition','weights','imports'])if(!Array.isArray(b[k]))throw Error('Missing '+k);const numeric=(v,nullable=true)=>nullable&&v===null||typeof v==='number'&&Number.isFinite(v)&&v>=0;const dates=a=>a.every(x=>x&&iso(x.date));for(let k of ['workouts','nutrition','weights'])if(!dates(b[k]))throw Error('Invalid dates in '+k);if(b.benchmarks===undefined)b.benchmarks=[];if(!Array.isArray(b.benchmarks)||!dates(b.benchmarks)||!b.benchmarks.every(x=>BENCH_KEYS.every(k=>x[k]===undefined||x[k]===null||typeof x[k]==='number'&&Number.isFinite(x[k])&&x[k]>0&&x[k]<=LIMITS[k])&&BENCH_KEYS.some(k=>x[k]>0))||new Set(b.benchmarks.map(x=>x.date)).size!==b.benchmarks.length)throw Error('Invalid performance benchmarks');if(!b.workouts.every(x=>(x.maxHr===undefined||numeric(x.maxHr))&&Object.keys(WORKOUT_NUM).every(k=>x[k]===undefined||numeric(x[k]))&&Object.keys(WORKOUT_TEXT).every(k=>x[k]===undefined||typeof x[k]==='string')&&typeof x.type==='string'&&typeof x.title==='string'&&['hours','planned','distance','plannedDistance','tss','intensity','power','hr'].every(k=>numeric(x[k]))))throw Error('Invalid workouts');if(!b.nutrition.every(x=>typeof x.complete==='boolean'&&['kcal','protein','carbs','fat','fiber','sodium'].every(k=>numeric(x[k]))&&NUTRIENTS.every(([k])=>x[k]===undefined||numeric(x[k]))))throw Error('Invalid nutrition');if(!b.weights.every(x=>numeric(x.kg,false)&&x.kg>0))throw Error('Invalid weights');if(!b.targets||!['kcal','protein','carbs','fat'].every(k=>numeric(b.targets[k])))throw Error('Invalid targets');if(!b.imports.every(x=>x&&typeof x.name==='string'&&typeof x.at==='string'&&typeof x.message==='string'))throw Error('Invalid history');for(const [list,key,max] of [['renphoWeights','kg',500],['renphoBodyFat','fat',100]]){
  if(b[list]===undefined)continue;
  if(!Array.isArray(b[list])||!dates(b[list])||new Set(b[list].map(r=>r.date)).size!==b[list].length||!b[list].every(r=>numeric(r[key],false)&&r[key]>0&&(key==='fat'?r[key]<max:r[key]<=max)&&r.source==='RENPHO · Health Connect'&&typeof r.at==='string'&&Number.isFinite(Date.parse(r.at))))throw Error('Invalid RENPHO '+key+' records');
-}if(b.raceGoals!==undefined)validateRaceGoals(b.raceGoals);if(b.circuitSessions!==undefined)validCircuits(b.circuitSessions);return b}
+}if(b.nutritionCoach!==undefined)validNutritionCoach(b.nutritionCoach);if(b.planDays!==undefined)validPlanDays(b.planDays);if(b.raceGoals!==undefined)validateRaceGoals(b.raceGoals);if(b.circuitSessions!==undefined)validCircuits(b.circuitSessions);return removeRetiredScans(b)}
 const day=d=>new Date(d+'T00:00:00Z').getTime()/864e5;
 const fromDay=n=>new Date(n*864e5).toISOString().slice(0,10);
 const week=d=>fromDay(day(d)-(new Date(d+'T00:00:00Z').getUTCDay()+6)%7);
@@ -86,7 +117,7 @@ function validCircuits(rows){
      !Array.isArray(h.entries)||!h.entries.length||h.entries.length>51||(h.planned!==null&&h.entries.length>h.planned)||(h.rounds!==null&&h.planned!==null&&h.planned!==h.rounds*17))throw Error('Invalid Circuit 17 session');
   unique.add(h.at);const seen=new Set();
   for(const e of h.entries){
-   if(!e||!circuitInteger(e.round,1,3)||(h.rounds!==null&&e.round>h.rounds)||typeof e.exercise!=='string'||!e.exercise.trim()||e.exercise.length>150||typeof e.target!=='string'||e.target.length>120||typeof e.resistance!=='string'||e.resistance.length>120||typeof e.done!=='boolean'||seen.has(circuitEntryKey(e)))throw Error('Invalid Circuit 17 exercise log');
+   if(!e||!circuitInteger(e.round,1,3)||(h.rounds!==null&&e.round>h.rounds)||typeof e.exercise!=='string'||!e.exercise.trim()||e.exercise.length>150||typeof e.target!=='string'||e.target.length>120||typeof e.resistance!=='string'||e.resistance.length>120||typeof e.done!=='boolean'||(e.effort!==undefined&&!['easy','moderate','hard'].includes(e.effort))||(e.reps!==undefined&&e.reps!==null&&!circuitInteger(e.reps,0,999))||(e.repsOther!==undefined&&e.repsOther!==null&&!circuitInteger(e.repsOther,0,999))||seen.has(circuitEntryKey(e)))throw Error('Invalid Circuit 17 exercise log');
    seen.add(circuitEntryKey(e));
   }
  }
@@ -117,7 +148,7 @@ function mergeCircuits(previous,incoming){
   const old=m.get(h.at);
   if(!old){m.set(h.at,h);added++;continue}
   const entries=new Map(old.entries.map(e=>[circuitEntryKey(e),e]));
-  for(const e of h.entries){const p=entries.get(circuitEntryKey(e));entries.set(circuitEntryKey(e),p&&!e.resistance?{...e,resistance:p.resistance}:e)}
+  for(const e of h.entries){const p=entries.get(circuitEntryKey(e));entries.set(circuitEntryKey(e),p?{...p,...e,resistance:e.resistance||p.resistance}:e)}
   const next={...old,...h,planned:h.planned??old.planned,rounds:h.rounds??old.rounds,entries:[...entries.values()]};
   if(JSON.stringify(next)===JSON.stringify(old)){duplicates++;continue}
   m.set(h.at,next);updated++;
@@ -131,7 +162,7 @@ function circuitSummary(rows,end,days){
  return {sessions:actual.length,seconds:actual.reduce((s,h)=>s+h.seconds,0),done:actual.reduce((s,h)=>s+h.entries.filter(e=>e.done).length,0),skipped:period.reduce((s,h)=>s+h.entries.filter(e=>!e.done).length,0),period};
 }
 
-const api={circuitCsv,mergeCircuits,validCircuits,circuitSummary,raceEstimate,racePlan,raceGoals,validateRaceGoals,WORKOUT_NUM,WORKOUT_TEXT,NUTRIENTS,SCAN_EXTRA,average,sportDetails,zones,rollingWeights,iso,num,csv,workouts,nutrition,blank,mergeWorkouts,mergeDays,validBackup,day,fromDay,week,performance,performanceWeeks,parsePace,formatPace,latestBenchmark,saveBenchmark,BENCH_KEYS,LIMITS};if(typeof module!=='undefined')module.exports=api;else root.Core=api
+const api={defaultNutritionCoach,validNutritionCoach,validPlanDays,circuitCsv,mergeCircuits,validCircuits,circuitSummary,raceEstimate,racePlan,raceGoals,validateRaceGoals,WORKOUT_NUM,WORKOUT_TEXT,NUTRIENTS,removeRetiredScans,average,sportDetails,zones,rollingWeights,iso,num,csv,workouts,blank,mergeWorkouts,validBackup,day,fromDay,week,performance,performanceWeeks,parsePace,formatPace,latestBenchmark,saveBenchmark,BENCH_KEYS,LIMITS};if(typeof module!=='undefined')module.exports=api;else root.Core=api
 })(globalThis);
 
 
