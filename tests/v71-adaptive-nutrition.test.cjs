@@ -58,5 +58,5 @@ test('adaptive module packaged for web and Android and app versions match',()=>{
  assert.match(fs.readFileSync('index.html','utf8'),/nutrition-coach\.js/);
  assert.match(fs.readFileSync('sw.js','utf8'),/nutrition-coach\.js/);
  assert.match(fs.readFileSync('android/app/build.gradle.kts','utf8'),/nutrition-coach\.js/);
- assert.match(fs.readFileSync('android/app/src/main/AndroidManifest.xml','utf8'),/Fitness Dashboard 7\.1/);
+ assert.match(fs.readFileSync('android/app/src/main/AndroidManifest.xml','utf8'),/Fitness Dashboard 7\.2/);
 });

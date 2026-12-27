@@ -101,15 +101,33 @@ test('V7 personalised cards, real date window and navigation preserve records',(
  for(const p of ['overview','training','nutrition','body','data','plan','strength','trainingHistory','insights','customize','garmin','trends','performance','race'])app.go(p);
  assert.equal(run('JSON.stringify(state)'),old);assert.equal(app.writes(),0);
 });
-test('V7.1 nutrition page shows planned fuel, selected date, weekly review and coach settings without overwriting history',()=>{
+test('V7.2 focused coach views retain fuel, diary, history and settings across navigation',()=>{
  const C=require('../core.js'),A=require('../coach.js'),s=C.blank(),d=new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),next=C.fromDay(C.day(d)+1);
  s.planDays=A.parsePlan('WorkoutDay,WorkoutType,Title,PlannedDuration,PlannedDistanceInMeters\n'+d+',Bike,Ride,1.5,45000\n'+next+',Run,Long run,2,18000',d,next).days;
  s.renphoWeights=[{date:d,kg:90,source:'RENPHO · Health Connect',at:d+'T00:00:00Z'}];
- const app=boot(JSON.stringify(s));app.go('nutrition');assert.match(app.main.innerHTML,/Adaptive nutrition coach/);assert.match(app.main.innerHTML,/30–60 g carb\/h/);assert.match(app.main.innerHTML,/Weekly nutrition review/);assert.match(app.main.innerHTML,/Nutrition coach settings/);
- app.events.click[0]({target:{closest:()=>({dataset:{nutritionDay:'1'}})}});assert.match(app.main.innerHTML,/Tomorrow/);assert.match(app.main.innerHTML,/Long run/);assert.equal(app.writes(),0);
- const run=code=>vm.runInContext(code,app.context);const v={weightGoal:'82',bodyFatGoal:'12',lossRate:'.4',adaptive:'on',fuelPriority:'on',weekly:'on',approved:'on'};
+ const app=boot(JSON.stringify(s)),run=code=>vm.runInContext(code,app.context),click=dataset=>app.events.click[0]({target:{closest:()=>({dataset})}});
+ app.go('nutrition');assert.match(app.main.innerHTML,/Adaptive nutrition coach/);assert.match(app.main.innerHTML,/30–60 <small>g carb\/h/);assert.match(app.main.innerHTML,/Fuel for the work ahead/);assert.match(app.main.innerHTML,/Weekly nutrition review/);
+ assert.doesNotMatch(app.main.innerHTML,/nutritionCoachForm|nutritionChart|Daily log history|7-day weight average/);
+ assert.match(app.main.innerHTML,/Set my daily targets/);click({nutritionDay:'1'});assert.match(app.main.innerHTML,/Tomorrow/);assert.match(app.main.innerHTML,/Long run/);assert.match(app.main.innerHTML,/Next 7 days/);assert.match(app.main.innerHTML,/Daily nutrition guide/);
+ click({nutritionView:'progress'});assert.match(app.main.innerHTML,/Weekly nutrition review/);assert.match(app.main.innerHTML,/nutritionChart/);assert.match(app.main.innerHTML,/Daily log history/);assert.match(app.main.innerHTML,/Macros, hydration/);
+ assert.doesNotMatch(app.main.innerHTML,/nutritionCoachForm/);
+ click({nutritionView:'settings',nutritionSetup:'true'});assert.match(app.main.innerHTML,/Nutrition coach settings/);assert.match(app.main.innerHTML,/Daily target profiles/);assert.doesNotMatch(app.main.innerHTML,/nutritionChart|Weekly nutrition review/);
+ assert.equal(app.writes(),0);
+ const v={weightGoal:'82',bodyFatGoal:'12',lossRate:'.4',adaptive:'on',fuelPriority:'on',weekly:'on',approved:'on'};
  for(let i=0;i<4;i++)for(const [k,x] of Object.entries({kcal:2600+i*500,protein:150,carbs:300+i*100,fat:90+i*10}))v['p'+i+k]=String(x);
- run('saveCoachSettings('+JSON.stringify(v)+',structuredClone(state))');assert.equal(run('state.nutritionCoach.bodyFatGoal'),12);assert.deepEqual(JSON.parse(run('JSON.stringify(state.planDays)')),s.planDays);assert.match(app.main.innerHTML,/3,600 kcal/);assert.equal(app.writes(),1);
+ run('saveCoachSettings('+JSON.stringify(v)+',structuredClone(state))');assert.equal(run('state.nutritionCoach.bodyFatGoal'),12);assert.deepEqual(JSON.parse(run('JSON.stringify(state.planDays)')),s.planDays);
+ click({nutritionView:'today'});assert.match(app.main.innerHTML,/3,600 <small>kcal/);assert.equal(run('nutritionOffset'),0);assert.equal(app.writes(),1);
+ app.go('overview');app.go('nutrition');assert.equal(run('nutritionView'),'today');
+});
+test('V7.2 no historical food record is mislabelled as today and missing plan is never rest',()=>{
+ const C=require('../core.js'),s=C.blank(),day=new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),y=C.fromDay(C.day(day)-1);
+ s.nutrition=[{date:y,kcal:1917,protein:100,carbs:245,fat:65,fiber:null,sodium:null,complete:true,source:'MyNetDiary · Health Connect'}];
+ const app=boot(JSON.stringify(s));app.go('nutrition');assert.match(app.main.innerHTML,/Confirm your training plan/);assert.match(app.main.innerHTML,/No food log/);assert.doesNotMatch(app.main.innerHTML,/1,917|Mark complete/);
+ app.events.click[0]({target:{closest:()=>({dataset:{nutritionView:'progress'}})}});assert.match(app.main.innerHTML,/1,917/);assert.equal(app.writes(),0);
+});
+test('V7.2 manual mode compares existing fixed targets instead of hiding them',()=>{
+ const C=require('../core.js'),s=C.blank();s.nutritionCoach.adaptive=false;s.targets={kcal:2600,protein:150,carbs:310,fat:80};
+ const app=boot(JSON.stringify(s));app.go('nutrition');assert.match(app.main.innerHTML,/2,600 <small>kcal/);assert.match(app.main.innerHTML,/Your saved fixed targets/);assert.doesNotMatch(app.main.innerHTML,/Set my daily targets/);assert.equal(app.writes(),0);
 });
 test('V7.1 in-place migration adds settings without dropping legacy data',()=>{
  const C=require('../core.js'),s=C.blank();delete s.nutritionCoach;

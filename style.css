@@ -623,3 +623,67 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .nc-profile{padding:10px;border:1px solid var(--border);border-radius:10px;margin:12px 0;min-width:0}.nc-profile legend{padding:0 5px;color:var(--ink);font-weight:600}
 @media(min-width:760px){.nc-timing-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.nc-weekly{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:380px){.nc-week{gap:3px}.nc-week .nc-day{padding:7px 0}.nc-day span,.nc-day small{font-size:9px}.nc-training-totals strong{font-size:16px}}
+
+/* V7.2 nutrition — one focused view at a time, using the existing graphite palette. */
+.nut-header{display:flex;align-items:flex-end;justify-content:space-between;margin:18px 0 12px}
+.nut-header h2{font-size:26px;line-height:1.15;letter-spacing:-.7px;margin:0}
+.nut-header p{font-size:12px;margin:4px 0 0;color:var(--muted)}
+.nut-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;border:1px solid var(--border);border-radius:14px;background:var(--card);margin:0 0 14px}
+.nut-tabs button{min-width:0;min-height:43px;white-space:nowrap;border-radius:10px;padding:8px 3px;background:transparent;color:var(--muted);font-size:13px;font-weight:650}
+.nut-tabs button.selected{background:var(--accent);color:#18241b}
+.nut-stack{display:grid;gap:12px}
+.nut-stack .card{min-width:0;margin:0}
+.nut-hero{padding:16px;background:linear-gradient(125deg,#263b2c,#1d2b2b 55%,var(--card));border-color:#50624b;scroll-margin-top:12px}
+.nut-hero-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.nut-hero-top .label{font-size:11px;letter-spacing:.45px}
+.nut-hero-top .goal-badge{max-width:56%;white-space:normal;text-align:right}
+.nut-hero h3{font-size:clamp(21px,5.4vw,28px);line-height:1.19;letter-spacing:-.6px;margin:12px 0 6px}
+.nut-hero p{font-size:13px;line-height:1.5;margin:0;color:var(--muted)}
+.nut-session-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 12px;margin-top:13px;border-radius:11px;background:#10141c80;border:1px solid #ffffff13}
+.nut-session-summary strong{min-width:0;overflow-wrap:anywhere;font-size:14px}.nut-session-summary span{font-size:12px;color:var(--accent);text-align:right}
+.nut-hero-action{margin-top:10px}
+.nut-intake .goal-card-heading,.nut-fuel .goal-card-heading,.nut-plan .goal-card-heading,.nut-review .goal-card-heading{margin-bottom:11px}
+.nut-intake .goal-card-heading .goal-badge{white-space:normal;text-align:right;max-width:48%}
+.nut-macros{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.nut-macro{display:flex;flex-direction:column;min-width:0;gap:4px;border:1px solid var(--border);background:var(--surface);border-radius:12px;padding:12px}
+.nut-macro .label{font-size:11px;letter-spacing:0;text-transform:none}
+.nut-macro-value{font-size:clamp(19px,5vw,26px);font-weight:760;line-height:1.18;letter-spacing:-.6px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.nut-macro-value small{font-size:11px;color:var(--muted);font-weight:550;letter-spacing:0}
+.nut-macro .note{font-size:11px;line-height:1.35;overflow-wrap:anywhere}
+.nut-macro .macro-track{margin-top:5px}.nut-intake>p.note{margin:10px 0 0;line-height:1.45}
+.nut-diary{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:13px;border-top:1px solid var(--border);padding-top:12px}
+.nut-diary>div{min-width:0}.nut-diary strong,.nut-diary small{display:block}.nut-diary small{margin-top:2px;font-size:11px}
+.nut-diary button{flex:none;font-size:12px;min-height:44px;padding:8px 10px}
+.nut-link{width:100%;min-height:44px;padding:10px 0;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;background:transparent;color:var(--accent);border-radius:10px;font-size:13px}
+.nut-link.card{padding:14px;background:var(--card);color:var(--ink)}
+.nut-link strong,.nut-link small{display:block}.nut-link small{font-size:11px;color:var(--muted);font-weight:400;margin-top:2px}
+.nut-link>span:last-child{font-size:24px;font-weight:400;color:var(--accent);line-height:1}
+.nut-fuel-session{padding:12px 0;border-bottom:1px solid var(--border)}
+.nut-fuel-session:first-of-type{padding-top:0}
+.nut-fuel-session>.row{gap:8px;align-items:flex-start}
+.nut-fuel-session>.row>strong{font-size:13px;min-width:0;overflow-wrap:anywhere}
+.nut-fuel-session>.row>.note{flex:none;font-size:11px}
+.nut-fuel-session>p.note{margin:6px 0 0;font-size:12px;line-height:1.4}
+.nut-fuel-amount{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:7px;color:var(--accent)}
+.nut-fuel-amount strong{font-size:22px;line-height:1.15;letter-spacing:-.5px}.nut-fuel-amount small{font-size:13px;letter-spacing:0}
+.nut-fuel-amount>span{font-size:11px;color:var(--muted)}
+.nut-timeline{display:grid;gap:12px;margin-top:14px}
+.nut-timeline>div{display:flex;gap:10px;align-items:flex-start}
+.nut-timeline>div>i{width:9px;height:9px;border-radius:50%;background:var(--accent);flex:none;margin:7px 0 0}
+.nut-timeline strong{font-size:13px}.nut-timeline p{font-size:12px;color:var(--muted);margin:2px 0 0;line-height:1.45}
+.nut-detail{margin-top:12px;border-top:1px solid var(--border);padding-top:6px}.nut-detail summary{font-size:12px;color:var(--muted);min-height:40px}
+.nut-tomorrow{display:flex;align-items:center;justify-content:space-between;gap:10px}.nut-tomorrow>div{min-width:0}.nut-tomorrow h3{font-size:16px;overflow-wrap:anywhere;margin-top:3px}.nut-tomorrow p{font-size:12px;margin:3px 0 0}.nut-tomorrow button{flex:none;min-height:44px;font-size:12px;padding:8px 10px}
+.nut-week-row{width:100%;display:grid;grid-template-columns:minmax(69px,1fr) minmax(0,1.6fr) 12px;align-items:center;gap:9px;text-align:left;background:none;color:var(--ink);border:1px solid transparent;border-bottom:1px solid var(--border);border-radius:0;min-height:60px;padding:9px 4px}
+.nut-week-row.selected{background:#28382a;border-color:#667a51;border-radius:10px;padding-inline:8px}
+.nut-week-row:last-child:not(.selected){border-bottom:0}.nut-week-date strong,.nut-week-workout strong{display:block;font-size:13px;overflow-wrap:anywhere}.nut-week-row small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.nut-chevron{color:var(--accent);font-size:20px}
+.nut-setting-group{border-top:1px solid var(--border);margin:10px 0;padding:6px 0 8px}
+.nut-setting-group summary{font-weight:650;padding:7px 0;min-height:44px}.nut-setting-group summary .note{margin-left:5px;font-size:11px}
+.nut-setting-group .fields{margin:8px 0 5px}.nut-wide{width:100%;margin-top:10px}
+.nut-settings .preference-row{font-size:13px;gap:12px}.nut-settings .preference-row input{flex:none}
+.nut-review .nc-weekly{gap:8px;margin:10px 0}
+.nut-stack .detail-panel>summary{min-height:44px}
+.nut-stack #myNetDiaryPanel .insight-row{gap:8px}
+@media(min-width:720px){.nut-macros{grid-template-columns:repeat(4,minmax(0,1fr))}.nut-timeline{grid-template-columns:repeat(3,minmax(0,1fr))}.nut-hero{padding:22px}.nut-plan .nut-week-row{grid-template-columns:minmax(110px,1fr) minmax(0,2fr) 14px}}
+@media(max-width:360px){.nut-tabs button{font-size:12px}.nut-hero-top .label{font-size:10px}.nut-macro{padding:10px}.nut-macro-value{font-size:19px}.nut-week-row{gap:6px}.nut-hero{padding:13px}}
+.nut-review-summary{background:rgba(197,237,130,.08);border:1px solid #4b5e43;border-radius:12px;padding:11px;margin:5px 0 13px}
+.nut-review-summary strong{font-size:15px}.nut-review-summary .note{margin:4px 0 0;line-height:1.4}
