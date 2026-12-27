@@ -26,6 +26,7 @@ internal object NativeSync {
     suspend fun sync(context: Context, background: Boolean) = mutex.withLock {
         withContext(Dispatchers.IO) {
             val store=SyncStore(context)
+            var failed=false
             if (store.garminEnabled) {
                 try {
                     val key=store.readKey() ?: error("No key")
@@ -38,8 +39,8 @@ internal object NativeSync {
                         store.status("garmin","$n activities · $days wellness days" + if((warnings?.length() ?: 0)>0) " · some wellness endpoints unavailable" else "",true)
                     }
                 } catch(e: CancellationException) { throw e }
-                catch(e: GarminClient.RequestError) { store.status("garmin",e.display(),false) }
-                catch(e: Exception) { store.status("garmin","Garmin sync unsuccessful (network or data format). Existing imports kept.",false) }
+                catch(e: GarminClient.RequestError) { failed=true; store.status("garmin",e.display(),false) }
+                catch(e: Exception) { failed=true; store.status("garmin","Garmin sync unsuccessful (network or data format). Existing imports kept.",false) }
             }
             if(store.healthEnabled) {
                 try {
@@ -55,14 +56,16 @@ internal object NativeSync {
                         store.status("health","$n MyNetDiary food-log days · $rw RENPHO weights · $rf RENPHO body fat · $w other weights" + if(warningText.isNotEmpty()) " · $warningText" else "",true)
                     }
                 } catch(e: CancellationException) { throw e }
-                catch(e: Exception) { store.status("health",if(e is IllegalStateException) (e.message ?: "Health Connect unavailable") else "Health Connect read failed. Check permissions. Existing imports kept.",false) }
+                catch(e: Exception) { failed=true; store.status("health",if(e is IllegalStateException) (e.message ?: "Health Connect unavailable") else "Health Connect read failed. Check permissions. Existing imports kept.",false) }
             }
+            !failed
         }
     }
 }
 class SyncWorker(context: Context, params: WorkerParameters): CoroutineWorker(context,params) {
     override suspend fun doWork(): Result {
-        if(SyncStore(applicationContext).autoEnabled) NativeSync.sync(applicationContext,true)
-        return Result.success()
+        if(!SyncStore(applicationContext).autoEnabled) return Result.success()
+        val ok=NativeSync.sync(applicationContext,true)
+        return if(!ok && runAttemptCount<2) Result.retry() else Result.success()
     }
 }

@@ -79,8 +79,8 @@ function readiness(state,activity,end,recovery){
  const keys=recovery.signals.filter(s=>s.usable),flags=keys.filter(s=>s.flag),reported=recovery.readiness;
  // Use Garmin's recorded score only; do not invent a proxy percentage from sparse data.
  const measured=reported&&reported.date===end?reported.value:null;
- const kind=flags.length?'caution':keys.filter(s=>['sleepHours','restingHr'].includes(s.key)).length===2?'good':'neutral';
- return {kind,label:flags.length?'Review recovery':kind==='good'?'Near personal baseline':'Limited recovery evidence',score:measured,scoreDate:reported?.date||null,signals:recovery.signals,reason:flags.length?recovery.reason:kind==='good'?'Recent sleep and resting pulse are near your recorded baseline. This is not clearance to train.':recovery.reason};
+ const kind=flags.length||recovery.concerning?'caution':keys.filter(s=>['sleepHours','restingHr'].includes(s.key)).length===2?'good':'neutral';
+ return {kind,label:flags.length||recovery.concerning?'Review recovery':kind==='good'?'Near personal baseline':'Limited recovery evidence',score:measured,scoreDate:reported?.date||null,signals:recovery.signals,reason:flags.length||recovery.concerning?recovery.reason:kind==='good'?'Recent sleep and resting pulse are near your recorded baseline. This is not clearance to train.':recovery.reason};
 }
 function todayAdvice(state,activity,end,r){
  const days=calendar(state,activity,end,C.fromDay(C.day(end)+2),end),d=days[0],tomorrow=days[1];
@@ -119,6 +119,63 @@ function raceRange(race,activity,end){
   return {sport:l.sport,min:times.length>=2?times[0]:null,max:times.length>=2?times.at(-1):null,count:times.length};
  });
 }
-const api={historyRows,parsePlan,mergePlan,planFor,calendar,compliance,creditRows,readiness,todayAdvice,coverage,raceRange,sport};
+// V8: subjective evidence is distinct from measured Garmin readiness.
+function checkIn(state,end){return (state.checkIns||[]).find(r=>r.date===end)||null}
+function combinedRecovery(state,end,recovery){
+ const check=checkIn(state,end);
+ const concerning=!!check&&(check.sleep==='poor'||check.fatigue!=='low'||check.soreness==='high'||check.stress==='high');
+ return {...recovery,check,concerning,kind:concerning?'caution':recovery.kind,
+ label:concerning?'Review how you feel':recovery.label,
+ reason:concerning?'Your check-in flags sleep, fatigue, soreness or stress. '+recovery.reason:recovery.reason};
+}
+function dailyCoach(state,activity,end,recovery){
+ const r=combinedRecovery(state,end,recovery),advice=todayAdvice(state,activity,end,r);
+ const d=advice.today,missed=calendar(state,activity,C.fromDay(C.day(end)-7),C.fromDay(C.day(end)-1),end).filter(x=>x.groups.some(g=>g.goal>0&&!g.hours)).length;
+ const priorities=[];
+ if(r.kind==='caution')priorities.push('Review recovery before hard training. Consider an easier session or rest if you feel unwell; do not add load.');
+ if(!d.known)priorities.push('Import or refresh your TrainingPeaks plan before deciding on today’s session.');
+ else if(d.rest)priorities.push('Protect today’s planned rest.');
+ else if(d.entries.length)priorities.push(d.completed.length?'Review completed activities against today’s plan.':'Follow today’s imported plan; review the session instructions.');
+ else priorities.push('No session listed. Verify the calendar rather than adding a workout.');
+ if(missed)priorities.push(missed+' recent planned day(s) lack matching recorded duration. Check the import; do not make up missed volume automatically.');
+ if(advice.hours>0)priorities.push('Prepare fuel for the scheduled session and eat for recovery.');
+ return {...advice,recovery:r,priorities,missed};
+}
+function fuelTotals(r){
+ const carbs=r.gels*r.carbGel+r.mix*r.carbMix,sodium=r.gels*r.sodiumGel+r.mix*r.sodiumMix;
+ return {carbs,sodium,water:r.water,carbsPerHour:carbs/r.hours,sodiumPerHour:sodium/r.hours,waterPerHour:r.water/r.hours,refill:Math.max(0,r.water-r.capacity)};
+}
+function readinessByDiscipline(state,activity,end,race){
+ const start=C.fromDay(C.day(end)-28),days=calendar(state,activity,start,C.fromDay(C.day(end)-1),end);
+ const known=days.filter(d=>d.known).length;
+ const legs=race.legs.map(l=>{
+  const groups=days.flatMap(d=>d.groups.filter(g=>g.type===l.sport)),plan=sum(groups,'goal'),credit=sum(groups,'credit');
+  const sessions=activity.filter(w=>sport(w.type)===l.sport&&w.date>=start&&w.date<=end&&w.hours>0);
+  const longest=Math.max(0,...sessions.map(w=>w.distance||0))/1000;
+  return {sport:l.sport,known,planned:plan||null,credited:plan?credit:null,ratio:plan&&groups.filter(g=>g.goal>0).length>=3?credit/plan:null,sessions:sessions.length,longest:longest||null,raceKm:l.km};
+ });
+ const practices=(state.fuelPractices||[]).filter(r=>r.date>=C.fromDay(C.day(end)-56)&&r.date<=end&&r.tolerance!=='planned');
+ return {legs,strength:(state.circuitSessions||[]).filter(h=>localDay(h.at)>=start&&localDay(h.at)<=end&&h.entries.some(e=>e.done)).length,practices:practices.length,tolerated:practices.filter(r=>r.tolerance==='comfortable').length,heat:practices.filter(r=>r.heat).length};
+}
+function zoneReview(state,activity,end){
+ const defs=[['Bike','ftp','FTP',/\b(?:ftp|threshold power) test\b/i],['Run','runPace','Threshold pace',/\b(?:run threshold|lactate threshold|time trial) test\b/i],['Swim','css','CSS',/\b(?:css|critical swim speed) test\b/i]];
+ return defs.map(([type,key,label,re])=>{
+  const benchmark=C.latestBenchmark(state.benchmarks||[],key,end);
+  const test=activity.filter(w=>sport(w.type)===type&&w.date<=end&&w.hours>0&&re.test(w.title||'')&&(!benchmark||w.date>benchmark.date)).sort((a,b)=>b.date.localeCompare(a.date))[0]||null;
+  const stale=benchmark&&C.day(end)-C.day(benchmark.date)>56;
+  return {type,key,label,benchmark,test,stale,action:test?'New test-labelled activity: verify the result before updating TrainingPeaks zones.':!benchmark?'Enter a tested threshold or current TrainingPeaks zone reference.':stale?'Review whether the recorded benchmark still reflects your current fitness.':'Use the confirmed benchmark; no automatic zone change.'};
+ });
+}
+function circuitAdvice(state,activity,end,recovery){
+ const r=combinedRecovery(state,end,recovery),a=todayAdvice(state,activity,end,r);
+ if(state.circuitDraft)return 'Resume the existing draft only if you feel recovered; your saved session is unchanged.';
+ if(r.kind==='caution')return 'Hold progression today. Review recovery before strength; avoid increasing load or rounds.';
+ if(!a.today.known||!a.tomorrow.known)return 'Schedule unknown: confirm TrainingPeaks before adding strength.';
+ if(a.today.rest||[a.today,a.tomorrow].some(d=>d.entries.some(e=>['Bike','Run'].includes(sport(e.type))&&(e.planned>=1.5||/interval|threshold|long|race/i.test(e.title)))))return 'Protect the rest day or demanding endurance session. Do not progress strength automatically.';
+ if(!a.hasStrength)return 'No strength session listed today. Keep Circuit 17 within your planned strength schedule.';
+ const sessions=(state.circuitSessions||[]).filter(h=>localDay(h.at)>=C.fromDay(C.day(end)-7)&&localDay(h.at)<end&&h.entries.some(e=>e.done));
+ return sessions.length<2?'Start with your usual manageable resistance and one round; build consistent technique and recovery first.':'Review movement-level progression. Increase only one variable, if comfortable and consistent; do not add extra rounds automatically.';
+}
+const api={checkIn,combinedRecovery,dailyCoach,fuelTotals,readinessByDiscipline,zoneReview,circuitAdvice,historyRows,parsePlan,mergePlan,planFor,calendar,compliance,creditRows,readiness,todayAdvice,coverage,raceRange,sport};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.Coach=api;
 })(globalThis);

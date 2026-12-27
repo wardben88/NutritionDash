@@ -1,0 +1,8 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:id="@+id/coach_widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
+ android:orientation="vertical" android:padding="16dp" android:background="#171E29">
+ <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="FITNESS COACH" android:textColor="#C5ED82" android:textSize="12sp" android:textStyle="bold"/>
+ <TextView android:id="@+id/coach_widget_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Open dashboard" android:textColor="#F4F6FA" android:textSize="20sp" android:maxLines="2" android:textStyle="bold"/>
+ <TextView android:id="@+id/coach_widget_review" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#B0BBC9" android:textSize="13sp" android:maxLines="2"/>
+ <TextView android:id="@+id/coach_widget_date" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#B0BBC9" android:textSize="11sp" android:layout_marginTop="6dp"/>
+</LinearLayout>

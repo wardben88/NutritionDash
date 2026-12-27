@@ -145,3 +145,19 @@ test('smart guide shows four automatic ranges and editable settings without a co
  const v={weightGoal:'82',bodyFatGoal:'12',lossRate:'.4',adaptive:'on',fuelPriority:'on',weekly:'on',smartForm:'1',smartEnabled:'on',smartAge:'41',smartHeight:'180',smartSex:'male',smartActivity:'some-walking',smartWeight:'88'};
  run('saveCoachSettings('+JSON.stringify(v)+',structuredClone(state))');assert.equal(run('state.nutritionCoach.smartProfile.age'),41);assert.equal(run('state.nutritionCoach.smartProfile.activity'),'some-walking');assert.equal(app.writes(),1);
 });
+
+test('V8 coaching surfaces render, preserve V7 records and save new fields without mutating plan',()=>{
+ const C=require('../core.js'),s=C.blank(),app=boot(JSON.stringify(s)),run=x=>vm.runInContext(x,app.context);
+ assert.match(app.main.innerHTML,/Daily briefing/);assert.match(app.main.innerHTML,/Morning recovery check-in/);
+ run("saveV8Form({id:'v8CheckIn'},{sleep:'poor',fatigue:'high',soreness:'mild',stress:'low'},structuredClone(state))");
+ assert.equal(run('state.checkIns.length'),1);assert.match(app.main.innerHTML,/Review recovery before hard/);
+ app.go('nutrition');assert.match(app.main.innerHTML,/Prioritise recovery and fuelling/);
+ app.go('fuel');assert.match(app.main.innerHTML,/Race fuel & hydration/);
+ run("saveV8Form({id:'v8Fuel'},{date:today(),sport:'Bike',hours:'4',gels:'4',mix:'4',water:'3000',capacity:'2250',carbGel:'25',carbMix:'60',sodiumGel:'0',sodiumMix:'1000',tolerance:'comfortable',heat:'on'},structuredClone(state),{value:'save'})");
+ assert.equal(run('state.fuelPractices.length'),1);assert.match(app.main.innerHTML,/85 g\/h/);assert.match(app.main.innerHTML,/750 ml/);
+ app.go('race');assert.match(app.main.innerHTML,/Discipline readiness/);
+ app.go('performance');assert.match(app.main.innerHTML,/Smart zone review/);
+ app.go('report');assert.match(app.main.innerHTML,/Last completed week/);
+ app.go('strength');assert.match(app.main.innerHTML,/Hold progression/);
+ assert.deepEqual(JSON.parse(run('JSON.stringify(state.workouts)')),s.workouts);
+});

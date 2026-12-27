@@ -281,6 +281,15 @@ class MainActivity : ComponentActivity() {
             return value.substring(offset, minOf(offset+32768, value.length))
         }
         @JavascriptInterface fun clearTrainingPeaksCsv() { pendingWorkoutCsv=null }
+        @JavascriptInterface fun coachWidget(date:String,session:String,review:String,enabled:Boolean) = runOnUiThread {
+            CoachWidget.save(this@MainActivity,date,session,review)
+            CoachReminders.schedule(this@MainActivity,enabled)
+        }
+        @JavascriptInterface fun setCoachNotifications(enabled:Boolean) = runOnUiThread {
+            CoachReminders.schedule(this@MainActivity,enabled)
+            if(enabled && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),812)
+        }
         @JavascriptInterface fun getSnapshot():String=store.snapshot().put("busy",syncing).toString()
         @JavascriptInterface fun connectGarmin()=runOnUiThread { garminDialog() }
         @JavascriptInterface fun connectHealth()=runOnUiThread { healthPermission() }
@@ -303,6 +312,7 @@ class MainActivity : ComponentActivity() {
             store.autoEnabled=false;store.healthEnabled=false;store.clearKey();store.clearCalendar();pendingCalendar=null
             store.write("garmin",JSONObject());store.write("health",JSONObject())
             store.status("garmin","Disconnected",false);store.status("health","Paused",false)
+            CoachReminders.schedule(this@MainActivity,false); CoachWidget.clear(this@MainActivity)
             NativeSync.schedule(this@MainActivity);refresh()
         }
     }

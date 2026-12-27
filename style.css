@@ -687,3 +687,16 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media(max-width:360px){.nut-tabs button{font-size:12px}.nut-hero-top .label{font-size:10px}.nut-macro{padding:10px}.nut-macro-value{font-size:19px}.nut-week-row{gap:6px}.nut-hero{padding:13px}}
 .nut-review-summary{background:rgba(197,237,130,.08);border:1px solid #4b5e43;border-radius:12px;padding:11px;margin:5px 0 13px}
 .nut-review-summary strong{font-size:15px}.nut-review-summary .note{margin:4px 0 0;line-height:1.4}
+
+/* V8: concise coaching cards, mobile controls and accessible contrast. */
+.v8-brief{border-left:3px solid var(--accent)}
+.v8-brief h3,.v8-check h3,.v8-week h3{margin:0 0 8px}
+.v8-brief .coach-list{margin:6px 0 14px;padding-left:20px}
+.v8-fuel-summary{display:grid;gap:6px;background:rgba(157,189,255,.07);padding:13px;border-radius:12px}
+.v8-fuel-summary small{color:var(--muted,#b0bbc9);font-size:.8rem}
+.v8-fuel-summary button{justify-self:start;margin-top:4px}
+.v8-check details{margin-bottom:12px}.v8-check summary{cursor:pointer}
+.v8-check form,.v8-week .goal-pairs,#v8Fuel .fields{margin:12px 0}
+#v8Fuel button{margin-top:12px}
+.v8-strength{border-left:3px solid var(--accent)}
+@media(max-width:480px){.v8-check .fields,#v8Fuel .fields{grid-template-columns:repeat(2,minmax(0,1fr))}.v8-check select,#v8Fuel input,#v8Fuel select{min-width:0;width:100%}}

@@ -77,7 +77,7 @@ function weekReview(state,activity,today,recovery){
  const flags=[];
  if(faster)flags.push('Weight is falling faster than your stated preference. Review energy intake and recovery; do not reduce food.');
  if(reached)flags.push('Your recent weight average is at or below your stated goal. Discuss maintenance rather than further weight loss.');
- if(recoveryFlag)flags.push('Recent recovery or training-load changes need attention. Prioritise food, rest and professional advice.');
+ if(recoveryFlag)flags.push('Recent recovery check-in or training-load changes need attention. Prioritise food, rest and professional advice.');
  if(heavy)flags.push('Recorded training volume has increased. Review fuelling for the added work.');
  if(lowCoverage)flags.push('Not enough complete diary and weigh-in data to evaluate the trend confidently.');
  if(!flags.length)flags.push('Review the two-week trend alongside training and recovery. No calorie reduction is initiated by the app.');
