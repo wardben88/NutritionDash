@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const sources=['core.js','garmin.js','progress.js','circuit.js','app.js'];
+const sources=['core.js','garmin.js','progress.js','coach.js','circuit.js','app.js'];
 function boot(seed){
  const main={innerHTML:'',addEventListener(){}},nodes=new Map([['#main',main]]);
  let data=seed,writeCount=0;const extra=new Map();
@@ -79,3 +79,13 @@ test('V5.5 home and combined training view read the same saved circuit session',
  assert.equal(app.writes(),0);
 });
 
+test('V6 planned today, future calendar, recovery and advice render without writing historical records',()=>{
+ const C=require('../core.js'),A=require('../coach.js'),s=C.blank();
+ const d=new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const next=C.fromDay(C.day(d)+1);
+ s.planDays=A.parsePlan('WorkoutDay,WorkoutType,Title,PlannedDuration,PlannedDistanceInMeters,WorkoutDescription\n'+d+',Bike,Coach prescribed ride,1.5,45000,"Keep steady, easy"\n'+next+',Run,Tomorrow run,1,10000,Easy',d,next).days;
+ const app=boot(JSON.stringify(s));assert.match(app.main.innerHTML,/Coach prescribed ride/);assert.match(app.main.innerHTML,/Daily performance advisor/);assert.match(app.main.innerHTML,/No current Garmin score/);
+ app.go('plan');assert.match(app.main.innerHTML,/Training calendar/);assert.match(app.main.innerHTML,/planImport/);
+ app.go('data');assert.match(app.main.innerHTML,/TrainingPeaks plan/);assert.equal(app.writes(),0);
+ assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(state.planDays)',app.context)),s.planDays);
+});

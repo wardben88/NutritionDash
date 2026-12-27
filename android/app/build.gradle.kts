@@ -6,8 +6,8 @@ android {
         applicationId = "com.averagedadtris.fitness.app"
         minSdk = 34
         targetSdk = 35
-        versionCode = 59
-        versionName = "5.9"
+        versionCode = 60
+        versionName = "6.0"
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
@@ -15,7 +15,7 @@ android {
 }
 val prepareDashboard by tasks.registering(Sync::class) {
     val dashboard = rootProject.projectDir.parentFile
-    from(dashboard) { include("index.html", "app.js", "circuit.js", "circuit/**", "style.css", "core.js", "progress.js", "garmin.js", "coast.webp", "icon-192.png", "icon-512.png", "manifest.webmanifest") }
+    from(dashboard) { include("index.html", "app.js", "circuit.js", "coach.js", "circuit/**", "style.css", "core.js", "progress.js", "garmin.js", "coast.webp", "icon-192.png", "icon-512.png", "manifest.webmanifest") }
     from("src/main/assets-overlay") { exclude("tanita.js", "ocr/**", "pdf/**") }
     into(layout.buildDirectory.dir("generated/dashboard"))
     doLast {

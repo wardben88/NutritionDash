@@ -602,3 +602,38 @@ nav .nav-icon{width:22px;height:22px}
  .goal-card{padding:13px}
  nav button,nav a.nav-utility{font-size:10px}
 }
+
+/* V6: plan-first, responsive coaching workspace */
+.coach-today,.plan-calendar{margin:14px 0}
+.plan-session{padding:9px 0;overflow-wrap:anywhere}
+.plan-session>div{display:flex;flex-direction:column;gap:3px}
+.plan-session small,.plan-date small{display:block;font-size:.8rem;color:var(--muted)}
+.plan-session details{margin-top:5px;font-size:.9rem}
+.plan-session .workout-note{white-space:pre-wrap}
+.coach-readiness{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:12px 0;padding:14px;border:1px solid var(--border);border-radius:16px}
+.coach-readiness h3{margin:3px 0}
+.coach-score{flex-shrink:0;text-align:center;display:flex;flex-direction:column;gap:2px}
+.coach-score strong{font-size:2.3rem;color:var(--accent);font-weight:800}
+.coach-score small{font-size:.75rem;color:var(--muted)}
+.coach-list{padding-left:20px;margin:10px 0;line-height:1.5}
+.coach-list li{margin-bottom:8px}
+.coach-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.coach-metrics>div{background:var(--bg);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:5px}
+.coach-metrics strong{font-size:1.1rem}
+.plan-day{display:grid;grid-template-columns:78px minmax(0,1fr);gap:10px;padding:12px 0;border-top:1px solid var(--border)}
+.plan-today .plan-date strong{color:var(--accent)}
+.plan-date{padding:7px 0}
+.plan-actual{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:.82rem;margin:5px 0;padding:7px;border-radius:8px;background:var(--bg)}
+#planImport{margin-top:12px;display:grid;gap:12px}
+#planImport textarea{width:100%;resize:vertical;font:inherit;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:inherit}
+@media(max-width:420px){.coach-readiness{align-items:flex-start;flex-wrap:wrap}.coach-metrics>div{padding:8px}.plan-day{grid-template-columns:63px minmax(0,1fr)}}
+.c17-effort,.c17-progression{margin:12px 0;padding:10px 12px;background:var(--surface);border-radius:12px}
+.c17-area-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.c17-area-grid>div{display:flex;justify-content:space-between;background:var(--surface);border-radius:9px;padding:8px}
+.c17-rep-chart-row{display:grid;grid-template-columns:88px minmax(0,1fr) 45px;align-items:center;gap:8px;margin:8px 0;font-size:.8rem}
+.c17-rep-chart-row i{height:7px;background:var(--accent);border-radius:5px;display:block;margin:2px 0}
+.c17-rep-chart-row i.other{background:var(--blue)}
+.c17-pose-preview{width:min(100%,360px);margin:10px auto;aspect-ratio:480/500;background-size:200% 100%;background-repeat:no-repeat;border-radius:12px;background-position:0% 0%}
+.c17-motion[open] .c17-pose-preview{animation:c17poses 3s steps(1,end) infinite}
+@keyframes c17poses{0%{background-position:0% 0%}50%{background-position:100% 0%}100%{background-position:0% 0%}}
+@media(prefers-reduced-motion:reduce){.c17-motion[open] .c17-pose-preview{animation:none}}

@@ -18,7 +18,7 @@ const key=w=>JSON.stringify([w.date,w.type,w.title]);
 const fingerprint=w=>JSON.stringify([w.date,w.type,w.title,w.hours,w.planned,w.distance,w.plannedDistance,w.tss,w.intensity,w.power,w.hr]);
 function mergeWorkouts(existing,incoming){let out=[...existing],added=0,updated=0,duplicates=0,ambiguous=0;let groups=new Map;for(let w of incoming){let k=key(w);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(w)}for(let [k,ws] of groups){let old=out.filter(w=>key(w)===k);let seen=new Set;for(let w of ws){if(seen.has(fingerprint(w))){duplicates++;continue}seen.add(fingerprint(w));let exact=out.find(x=>fingerprint(x)===fingerprint(w));if(exact){let enriched=enrich(exact,w);if(JSON.stringify(enriched)!==JSON.stringify(exact)){out[out.indexOf(exact)]=enriched;updated++}else duplicates++;continue}let candidate=old.length===1&&ws.length===1?old[0]:null;
 // Update a planned record only when the single matching actual session arrives, or enrich a matching actual record with the same duration/distance.
-if(candidate&&candidate.hours>0&&!(w.hours>0)&&w.planned===candidate.planned){duplicates++;continue}if(candidate&&((!(candidate.hours>0)&&w.hours>0)||(candidate.hours>0&&w.hours===candidate.hours&&w.distance===candidate.distance))){out[out.indexOf(candidate)]={...candidate,...Object.fromEntries(Object.entries(w).filter(([,v])=>v!==null))};updated++}else{if(old.length&&ws.length===1)ambiguous++;out.push(w);added++}}}return {out,added,updated,duplicates,ambiguous}}
+if(candidate&&candidate.hours>0&&!(w.hours>0)&&w.planned===candidate.planned){duplicates++;continue}if(candidate&&!(candidate.hours>0)&&!(w.hours>0)&&w.planned>0&&candidate.planned>0){out[out.indexOf(candidate)]=enrich(candidate,w);updated++;continue}if(candidate&&((!(candidate.hours>0)&&w.hours>0)||(candidate.hours>0&&w.hours===candidate.hours&&w.distance===candidate.distance))){out[out.indexOf(candidate)]={...candidate,...Object.fromEntries(Object.entries(w).filter(([,v])=>v!==null))};updated++}else{if(old.length&&ws.length===1)ambiguous++;out.push(w);added++}}}return {out,added,updated,duplicates,ambiguous}}
 function mergeDays(old,items){let m=new Map(old.map(x=>[x.date,x])),added=0,updated=0,duplicates=0;for(let x of items){let prev=m.get(x.date);if(!prev){m.set(x.date,x);added++}else if(JSON.stringify(prev)===JSON.stringify(x)){duplicates++}else if(prev.complete===true&&x.complete===false){duplicates++}else{let merged=enrich(prev,x);if(x.source==='Cronometer'&&x.complete!==prev.complete){merged={...x};for(let [k] of NUTRIENTS){if(merged[k]===undefined&&prev[k]!==undefined&&prev.complete===x.complete)merged[k]=prev[k]}}if(JSON.stringify(merged)===JSON.stringify(prev))duplicates++;else{m.set(x.date,merged);updated++}}}return {out:[...m.values()],added,updated,duplicates}}
 // V5.8: compatibility with v1 backups; discard retired scan measurements and their import metadata.
 function removeRetiredScans(b){
@@ -27,10 +27,21 @@ function removeRetiredScans(b){
  b.imports=b.imports.filter(r=>!/^tanita\b/i.test(r.name));
  return b;
 }
+// V6 plan snapshots cover explicit dates and do not replace historical activity records.
+function validPlanDays(rows){
+ if(!Array.isArray(rows)||rows.length>4000)throw Error('Invalid plan days');
+ const seen=new Set(),text=(x,n)=>typeof x==='string'&&x.length<=n,number=(v,max)=>v===null||typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=max;
+ for(const d of rows){
+  if(!d||!iso(d.date)||seen.has(d.date)||d.source!=='TrainingPeaks plan import'||typeof d.at!=='string'||!Number.isFinite(Date.parse(d.at))||!Array.isArray(d.entries)||d.entries.length>30)throw Error('Invalid plan day');
+  seen.add(d.date);
+  for(const e of d.entries)if(!e||!text(e.type,100)||!e.type.trim()||!text(e.title,300)||!text(e.description,12000)||!text(e.coachComments,12000)||!number(e.planned,24)||!number(e.plannedDistance,1000000)||!(e.planned>0||e.plannedDistance>0||e.type==='Day Off'))throw Error('Invalid planned session');
+ }
+ return rows;
+}
 function validBackup(b){if(!b||b.version!==1)throw Error('Unsupported backup version');for(let k of ['workouts','nutrition','weights','imports'])if(!Array.isArray(b[k]))throw Error('Missing '+k);const numeric=(v,nullable=true)=>nullable&&v===null||typeof v==='number'&&Number.isFinite(v)&&v>=0;const dates=a=>a.every(x=>x&&iso(x.date));for(let k of ['workouts','nutrition','weights'])if(!dates(b[k]))throw Error('Invalid dates in '+k);if(b.benchmarks===undefined)b.benchmarks=[];if(!Array.isArray(b.benchmarks)||!dates(b.benchmarks)||!b.benchmarks.every(x=>BENCH_KEYS.every(k=>x[k]===undefined||x[k]===null||typeof x[k]==='number'&&Number.isFinite(x[k])&&x[k]>0&&x[k]<=LIMITS[k])&&BENCH_KEYS.some(k=>x[k]>0))||new Set(b.benchmarks.map(x=>x.date)).size!==b.benchmarks.length)throw Error('Invalid performance benchmarks');if(!b.workouts.every(x=>(x.maxHr===undefined||numeric(x.maxHr))&&Object.keys(WORKOUT_NUM).every(k=>x[k]===undefined||numeric(x[k]))&&Object.keys(WORKOUT_TEXT).every(k=>x[k]===undefined||typeof x[k]==='string')&&typeof x.type==='string'&&typeof x.title==='string'&&['hours','planned','distance','plannedDistance','tss','intensity','power','hr'].every(k=>numeric(x[k]))))throw Error('Invalid workouts');if(!b.nutrition.every(x=>typeof x.complete==='boolean'&&['kcal','protein','carbs','fat','fiber','sodium'].every(k=>numeric(x[k]))&&NUTRIENTS.every(([k])=>x[k]===undefined||numeric(x[k]))))throw Error('Invalid nutrition');if(!b.weights.every(x=>numeric(x.kg,false)&&x.kg>0))throw Error('Invalid weights');if(!b.targets||!['kcal','protein','carbs','fat'].every(k=>numeric(b.targets[k])))throw Error('Invalid targets');if(!b.imports.every(x=>x&&typeof x.name==='string'&&typeof x.at==='string'&&typeof x.message==='string'))throw Error('Invalid history');for(const [list,key,max] of [['renphoWeights','kg',500],['renphoBodyFat','fat',100]]){
  if(b[list]===undefined)continue;
  if(!Array.isArray(b[list])||!dates(b[list])||new Set(b[list].map(r=>r.date)).size!==b[list].length||!b[list].every(r=>numeric(r[key],false)&&r[key]>0&&(key==='fat'?r[key]<max:r[key]<=max)&&r.source==='RENPHO · Health Connect'&&typeof r.at==='string'&&Number.isFinite(Date.parse(r.at))))throw Error('Invalid RENPHO '+key+' records');
-}if(b.raceGoals!==undefined)validateRaceGoals(b.raceGoals);if(b.circuitSessions!==undefined)validCircuits(b.circuitSessions);return removeRetiredScans(b)}
+}if(b.planDays!==undefined)validPlanDays(b.planDays);if(b.raceGoals!==undefined)validateRaceGoals(b.raceGoals);if(b.circuitSessions!==undefined)validCircuits(b.circuitSessions);return removeRetiredScans(b)}
 const day=d=>new Date(d+'T00:00:00Z').getTime()/864e5;
 const fromDay=n=>new Date(n*864e5).toISOString().slice(0,10);
 const week=d=>fromDay(day(d)-(new Date(d+'T00:00:00Z').getUTCDay()+6)%7);
@@ -92,7 +103,7 @@ function validCircuits(rows){
      !Array.isArray(h.entries)||!h.entries.length||h.entries.length>51||(h.planned!==null&&h.entries.length>h.planned)||(h.rounds!==null&&h.planned!==null&&h.planned!==h.rounds*17))throw Error('Invalid Circuit 17 session');
   unique.add(h.at);const seen=new Set();
   for(const e of h.entries){
-   if(!e||!circuitInteger(e.round,1,3)||(h.rounds!==null&&e.round>h.rounds)||typeof e.exercise!=='string'||!e.exercise.trim()||e.exercise.length>150||typeof e.target!=='string'||e.target.length>120||typeof e.resistance!=='string'||e.resistance.length>120||typeof e.done!=='boolean'||(e.reps!==undefined&&e.reps!==null&&!circuitInteger(e.reps,0,999))||(e.repsOther!==undefined&&e.repsOther!==null&&!circuitInteger(e.repsOther,0,999))||seen.has(circuitEntryKey(e)))throw Error('Invalid Circuit 17 exercise log');
+   if(!e||!circuitInteger(e.round,1,3)||(h.rounds!==null&&e.round>h.rounds)||typeof e.exercise!=='string'||!e.exercise.trim()||e.exercise.length>150||typeof e.target!=='string'||e.target.length>120||typeof e.resistance!=='string'||e.resistance.length>120||typeof e.done!=='boolean'||(e.effort!==undefined&&!['easy','moderate','hard'].includes(e.effort))||(e.reps!==undefined&&e.reps!==null&&!circuitInteger(e.reps,0,999))||(e.repsOther!==undefined&&e.repsOther!==null&&!circuitInteger(e.repsOther,0,999))||seen.has(circuitEntryKey(e)))throw Error('Invalid Circuit 17 exercise log');
    seen.add(circuitEntryKey(e));
   }
  }
@@ -137,7 +148,7 @@ function circuitSummary(rows,end,days){
  return {sessions:actual.length,seconds:actual.reduce((s,h)=>s+h.seconds,0),done:actual.reduce((s,h)=>s+h.entries.filter(e=>e.done).length,0),skipped:period.reduce((s,h)=>s+h.entries.filter(e=>!e.done).length,0),period};
 }
 
-const api={circuitCsv,mergeCircuits,validCircuits,circuitSummary,raceEstimate,racePlan,raceGoals,validateRaceGoals,WORKOUT_NUM,WORKOUT_TEXT,NUTRIENTS,removeRetiredScans,average,sportDetails,zones,rollingWeights,iso,num,csv,workouts,nutrition,blank,mergeWorkouts,mergeDays,validBackup,day,fromDay,week,performance,performanceWeeks,parsePace,formatPace,latestBenchmark,saveBenchmark,BENCH_KEYS,LIMITS};if(typeof module!=='undefined')module.exports=api;else root.Core=api
+const api={validPlanDays,circuitCsv,mergeCircuits,validCircuits,circuitSummary,raceEstimate,racePlan,raceGoals,validateRaceGoals,WORKOUT_NUM,WORKOUT_TEXT,NUTRIENTS,removeRetiredScans,average,sportDetails,zones,rollingWeights,iso,num,csv,workouts,nutrition,blank,mergeWorkouts,mergeDays,validBackup,day,fromDay,week,performance,performanceWeeks,parsePace,formatPace,latestBenchmark,saveBenchmark,BENCH_KEYS,LIMITS};if(typeof module!=='undefined')module.exports=api;else root.Core=api
 })(globalThis);
 
 
