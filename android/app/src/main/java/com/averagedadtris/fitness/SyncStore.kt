@@ -47,6 +47,24 @@ class SyncStore(private val context: Context) {
         return cipher.doFinal(Base64.decode(data, Base64.NO_WRAP)).toString(Charsets.UTF_8)
     }
     fun clearKey() { prefs.edit().remove("garmin_ciphertext").remove("garmin_iv").apply() }
+    val calendarEnabled get() = prefs.contains("calendar_ciphertext")
+    fun saveCalendar(value: String) {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, secret())
+        val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        check(prefs.edit().putString("calendar_ciphertext", Base64.encodeToString(encrypted, Base64.NO_WRAP))
+            .putString("calendar_iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP)).commit())
+    }
+    fun readCalendar(): String? {
+        val data = prefs.getString("calendar_ciphertext", null) ?: return null
+        val iv = Base64.decode(prefs.getString("calendar_iv", "") ?: "", Base64.NO_WRAP)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, secret(), GCMParameterSpec(128, iv))
+        return cipher.doFinal(Base64.decode(data, Base64.NO_WRAP)).toString(Charsets.UTF_8)
+    }
+    fun clearCalendar() {
+        prefs.edit().remove("calendar_ciphertext").remove("calendar_iv").commit()
+    }
     private fun cache(provider: String) = AtomicFile(File(context.filesDir, "sync_${provider}.json"))
     @Synchronized fun read(provider: String): JSONObject = try {
         JSONObject(cache(provider).readFully().toString(Charsets.UTF_8))

@@ -34,6 +34,41 @@ class MainActivity : ComponentActivity() {
     @Volatile private var pendingWorkoutCsv: String? = null
     @Volatile private var pendingWorkoutName: String = "TrainingPeaks.csv"
     private var readingWorkout = false
+    @Volatile private var pendingCalendar: String? = null
+    @Volatile private var calendarBusy = false
+    @Volatile private var calendarMessage = ""
+    private var lastCalendarAttempt = 0L
+    private fun calendarRefresh(candidate: String? = null) {
+        if (calendarBusy || (candidate == null && !store.calendarEnabled)) return
+        calendarBusy = true
+        lastCalendarAttempt = android.os.SystemClock.elapsedRealtime()
+        calendarMessage = "Refreshing calendar…"
+        notifyCalendar()
+        scope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    val uri = TrainingCalendar.normalize(candidate ?: store.readCalendar() ?: error("No calendar connected"))
+                    val text = TrainingCalendar.read(uri)
+                    if (candidate != null) store.saveCalendar(uri.toString())
+                    text
+                }
+                pendingCalendar = result
+                calendarMessage = "Calendar received; validating workouts"
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { calendarMessage = "Could not refresh TrainingPeaks. Check your link and internet connection; the last imported plan is kept." }
+            finally {
+                calendarBusy = false
+                notifyCalendar()
+            }
+        }
+    }
+    private fun notifyCalendar() {
+        if (loaded) web.evaluateJavascript("window.refreshTrainingCalendar && window.refreshTrainingCalendar()", null)
+    }
+    private fun calendarOnOpen() {
+        if (store.calendarEnabled && (lastCalendarAttempt == 0L || android.os.SystemClock.elapsedRealtime() - lastCalendarAttempt > 6 * 60 * 60 * 1000L))
+            calendarRefresh()
+    }
     private val origin="appassets.androidplatform.net"
     private val chooser=registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val selected = if (result.resultCode == Activity.RESULT_OK) {
@@ -67,7 +102,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store=SyncStore(this)
-        window.statusBarColor=Color.rgb(18,21,29)
+        window.statusBarColor=Color.rgb(16,20,28)
         window.navigationBarColor=Color.rgb(18,21,29)
         web=WebView(this)
         web.setBackgroundColor(Color.rgb(18,21,29))
@@ -99,7 +134,7 @@ class MainActivity : ComponentActivity() {
                 return true
             }
             override fun onPageFinished(view:WebView,url:String) {
-                if(Uri.parse(url).host==origin) { loaded=true; refresh() }
+                if(Uri.parse(url).host==origin) { loaded=true; refresh(); calendarOnOpen() }
             }
         }
         web.webChromeClient=object:WebChromeClient() {
@@ -167,7 +202,7 @@ class MainActivity : ComponentActivity() {
     private fun openExternal(uri:Uri) {
         try { startActivity(Intent(Intent.ACTION_VIEW,uri)) } catch(_:Exception) { message("No app can open this link") }
     }
-    override fun onResume() { super.onResume(); if(::web.isInitialized) refresh() }
+    override fun onResume() { super.onResume(); if(::web.isInitialized) { refresh(); calendarOnOpen() } }
     override fun onDestroy() { scope.cancel(); if(::web.isInitialized) { web.removeJavascriptInterface("AndroidSync"); web.destroy() }; super.onDestroy() }
     private fun refresh() {
         if(loaded) web.evaluateJavascript("window.refreshAndroidSync && window.refreshAndroidSync()",null)
@@ -213,6 +248,26 @@ class MainActivity : ComponentActivity() {
         dialog.show()
     }
     inner class Bridge {
+        @JavascriptInterface fun calendarStatus(): String = JSONObject()
+            .put("connected",store.calendarEnabled).put("busy",calendarBusy).put("message",calendarMessage)
+            .put("length",pendingCalendar?.length ?: 0).toString()
+        @JavascriptInterface fun connectCalendar(value: String) = runOnUiThread {
+            try { calendarRefresh(TrainingCalendar.normalize(value).toString()) }
+            catch (_: Exception) { calendarMessage = "Paste a valid TrainingPeaks webcal or HTTPS calendar link."; notifyCalendar() }
+        }
+        @JavascriptInterface fun refreshCalendar() = runOnUiThread { calendarRefresh() }
+        @JavascriptInterface fun calendarChunk(offset: Int): String {
+            val value = pendingCalendar ?: return ""
+            if (offset < 0 || offset >= value.length) return ""
+            return value.substring(offset, minOf(offset + 32768, value.length))
+        }
+        @JavascriptInterface fun clearCalendarPayload() { pendingCalendar = null }
+        @JavascriptInterface fun disconnectCalendar() = runOnUiThread {
+            if (!calendarBusy) {
+                store.clearCalendar(); pendingCalendar = null; calendarMessage = "Disconnected; last imported plan retained"
+                notifyCalendar()
+            }
+        }
         @JavascriptInterface fun chooseTrainingPeaksCsv() = runOnUiThread {
             if (readingWorkout) message("A TrainingPeaks import is already running")
             else try { workoutDocument.launch(arrayOf("*/*")) } catch (_: Exception) { message("Unable to open Downloads") }
@@ -245,12 +300,11 @@ class MainActivity : ComponentActivity() {
             export.launch("fitness-backup-"+java.time.LocalDate.now()+".json")
         }
         @JavascriptInterface fun resetAll()=runOnUiThread {
-            store.autoEnabled=false;store.healthEnabled=false;store.clearKey()
+            store.autoEnabled=false;store.healthEnabled=false;store.clearKey();store.clearCalendar();pendingCalendar=null
             store.write("garmin",JSONObject());store.write("health",JSONObject())
             store.status("garmin","Disconnected",false);store.status("health","Paused",false)
             NativeSync.schedule(this@MainActivity);refresh()
         }
-        @JavascriptInterface fun circuit()=runOnUiThread { openExternal(Uri.parse("https://circuit-17-strength.trustworthyion32.chatgpt.site")) }
     }
 }
 class PrivacyActivity: ComponentActivity() {
@@ -258,7 +312,7 @@ class PrivacyActivity: ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContentView(ScrollView(this).apply { addView(TextView(context).apply {
             setPadding(30,40,30,40);textSize=17f
-            text="Fitness Dashboard • Privacy\n\nHealth Connect permissions are read-only. Food, weight and RENPHO body fat are imported into private storage on your phone to populate your dashboard. Background access is optional for scheduled sync. Health Connect data is not transmitted to any server, analytics service or GitHub. Garmin sync contacts Garmin's official API using your encrypted key. You can pause sync, revoke permissions through Android settings, export a private backup or clear dashboard records. Circuit 17 and external websites open separately in your browser."
+            text="Fitness Dashboard • Privacy\n\nHealth Connect permissions are read-only. Food, weight and RENPHO body fat are imported into private storage on your phone to populate your dashboard. Background access is optional for scheduled sync. Health Connect data is not transmitted to any server, analytics service or GitHub. Garmin sync contacts Garmin's official API using your encrypted key. TrainingPeaks calendar sync reads your private subscription URL directly from TrainingPeaks; the link is encrypted on this phone and excluded from exported backups. You can pause sync, revoke permissions through Android settings, export a private backup or clear dashboard records. Circuit 17 workouts are saved locally with your other dashboard records; external websites may open in your browser."
         }) })
     }
 }
