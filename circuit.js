@@ -1,6 +1,6 @@
 (function(root){
 "use strict";
-const exercises=[
+const legacyExercises=[
 {n:"Kettlebell bicep curls",target:"10 reps",gear:"Kettlebell",type:["Kettlebell"],area:"Arms",steps:["Stand tall and hold the kettlebell by its horns in both hands, arms down in front of you.","Keep your elbows close to your ribs and curl the bell toward your chest.","Lower slowly to the starting position."],tip:"Keep wrists neutral and avoid swinging your torso. Use a manageable weight."},
 {n:"Prone T raises",target:"10 reps",gear:"Bodyweight",type:["Bodyweight"],area:"Upper back",steps:["Lie face-down with arms extended out to the sides in a T, thumbs pointing up.","Gently draw your shoulder blades together and lift both arms a short distance off the floor.","Pause briefly, then lower slowly."],tip:"Keep your neck neutral and avoid lifting or arching your lower back. This is a lighter alternative to banded reverse flyes."},
 {n:"Kettlebell side bends",target:"10 reps per side",gear:"Kettlebell",type:["Kettlebell"],area:"Core",side:true,steps:["Stand with feet hip-width apart and hold a kettlebell in one hand at your side.","Bend gently toward the weighted side without rotating or leaning forward.","Return to upright under control, then repeat on the other side."],tip:"Stay within a comfortable range; don't force the stretch."},
@@ -19,6 +19,29 @@ const exercises=[
 {n:"Back extension with rotation",target:"8 reps per side",gear:"Bodyweight",type:["Bodyweight"],area:"Back · Core",side:true,steps:["Lie face-down with your hands near your temples and feet on the floor.","Lift your upper chest slightly and gently turn toward one side, moving within a comfortable range.","Return to centre, lower and repeat on the other side."],tip:"Keep the movement small and controlled; skip rotation if it's uncomfortable."},
 {n:"Cross-body dead bug with punch",target:"10 reps per side",gear:"Bodyweight",type:["Bodyweight"],area:"Core",side:true,steps:["Lie on your back with knees above hips and arms reaching upward.","Slowly extend one leg while reaching or punching the opposite arm forward across your body.","Return to centre and alternate, keeping your trunk steady."],tip:"Keep your lower back gently against the floor. Bend the working knee or shorten the reach if needed."}
 ];
+// Plan 3 is exclusively single-kettlebell. Keep plan 2 available for saved drafts.
+const kb=(n,target,area,img,steps,tip,side=false)=>({n,target,gear:"Kettlebell",type:["Kettlebell"],area,img:"./circuit/fullbody/"+img+".webp",steps,tip,side});
+const reuse=i=>({...legacyExercises[i],img:"./circuit/exercises/"+String(i+1).padStart(2,"0")+".webp"});
+const exercises=[
+kb("Kettlebell goblet squat","8–10 reps","Quads · Glutes","squat",["Hold the bell by its horns close to your chest, feet comfortably apart.","Sit down between your hips, keeping your whole feet grounded.","Stand tall without leaning back."],"Keep knees tracking over toes; squat only to a comfortable depth."),
+reuse(8),
+reuse(6),
+kb("Kettlebell deadlift","8–10 reps","Hamstrings · Glutes · Back","deadlift",["Place the bell between your feet and hinge back at the hips with soft knees.","Grip the handle with both hands, brace and stand tall.","Hinge back, lowering the bell under control to the floor."],"Keep your back neutral and the bell close to your legs."),
+reuse(10),
+kb("Kettlebell goblet reverse lunge","6–8 reps per side","Quads · Glutes","lunge",["Hold the bell close to your chest and stand tall.","Step one foot back, bending both knees within a comfortable range.","Drive through the front foot to stand; repeat before switching sides."],"Use a short step and controlled depth; keep your front knee aligned with your foot.",true),
+reuse(0),
+reuse(3),
+kb("Kickstand kettlebell Romanian deadlift","6–8 reps per side","Hamstrings · Glutes","kickstand",["Hold the bell in front with both hands; step one foot slightly behind with its heel raised.","Keep most weight on the front leg, hinge at the hips and lower the bell close to the front shin.","Return to standing, then switch stance."],"Keep hips square, back neutral and stop at a comfortable stretch.",true),
+kb("Close-grip kettlebell floor press","8–10 reps","Triceps · Chest","closepress",["Lie on your back with knees bent; hold the bell securely by its horns above your chest.","Lower toward the chest with elbows close to your sides.","Press straight up without flaring the ribs."],"Use a light, controllable weight and a secure two-handed grip."),
+kb("Kettlebell standing calf raise","10–12 reps","Calves","calf",["Hold the bell close to your chest, standing on a flat, stable floor.","Rise slowly onto the balls of both feet.","Pause briefly and lower your heels under control."],"Keep your balance; use a lighter bell if you cannot remain steady."),
+reuse(11),
+kb("Kettlebell goblet lateral lunge","6–8 reps per side","Hips · Adductors · Glutes","lateral",["Hold the bell close to your chest with both hands.","Step sideways and sit into the stepping hip while keeping the other leg comfortably straight.","Push through the bent leg to return to centre; repeat on the other side."],"Keep the stepping foot flat and knee tracking over toes.",true),
+kb("Kettlebell glute bridge","8–10 reps","Glutes · Hamstrings","bridge",["Lie on your back with knees bent and both feet flat. Place a padded bell securely across the front of your hips and hold it with both hands.","Squeeze your glutes and raise your hips until shoulders, hips and knees form a comfortable line.","Lower slowly, keeping the bell steady."],"Start light; avoid pressure on bony areas and do not arch your lower back."),
+kb("Kettlebell halo","4–6 reps per direction","Shoulders · Core","halo",["Stand tall and hold a light bell securely by its horns in front of your chest.","Slowly circle the bell around your head, keeping it close but clear of your head.","Return to the front and repeat in the opposite direction."],"Only use a very light bell you can control; skip if the movement is uncomfortable.",true),
+kb("Kettlebell dead bug","6–8 reps per side","Core","deadbug",["Lie on your back with knees above hips; hold a light bell securely with both hands above your chest, away from your face.","Keeping the bell still, slowly extend one leg without arching your lower back.","Return that leg and repeat on the other side."],"Keep the reach short and bend your knees if needed; skip if you cannot hold the bell securely.",true),
+kb("Kettlebell front rack march","8 lifts per rack side","Core · Hips · Shoulders","march",["Stand tall with the bell supported in one front rack position near your shoulder.","March in place with small alternating knee lifts, keeping the torso steady.","Put the bell down safely, change rack sides and repeat."],"Avoid leaning back or sideways; use a lighter bell if balance is difficult.",true)
+];
+const workoutExercises=d=>d.plan===3?exercises:legacyExercises;
 const legacyNames={"0": "Bicep curls", "1": "Resistance band reverse flyes", "4": "Banded glute kickbacks", "5": "Banded hip abductions", "6": "Single-arm banded chest flyes", "7": "Pallof press with circular motions", "8": "Single-arm banded row", "9": "Rotational banded punches"};
 const MAX_SECS=604800, defaults={rounds:1,rest:30,roundRest:60};
 const int=(v,lo,hi)=>Number.isInteger(v)&&v>=lo&&v<=hi;
@@ -28,20 +51,21 @@ const config=s=>validConfig(s.circuitConfig)?{...s.circuitConfig}:{...defaults};
 const total=d=>d.settings.rounds*exercises.length;
 const cursor=d=>(d.round-1)*exercises.length+d.index;
 const nowIso=ms=>new Date(ms).toISOString();
-const entryFor=(d,done)=>({round:d.round,exercise:exercises[d.index].n,target:exercises[d.index].target,resistance:d.load,done,reps:d.reps,repsOther:exercises[d.index].side?d.repsOther:null});
+const entryFor=(d,done)=>{const e=workoutExercises(d)[d.index];return {round:d.round,exercise:e.n,target:e.target,resistance:d.load,done,reps:d.reps,repsOther:e.side?d.repsOther:null}};
 function validDraft(d){
  if(!d||!validConfig(d.settings)||!int(d.start,0,8640000000000000)||!int(d.round,1,d.settings.rounds)||!int(d.index,0,16)||
  !['exercise','rest'].includes(d.phase)||!Array.isArray(d.logs)||d.logs.length!==cursor(d)+(d.phase==='rest'?1:0)||
  !int(d.reps,0,999)||!int(d.repsOther,0,999)||!['left','right'].includes(d.side)||typeof d.load!=='string'||d.load.length>120)return false;
  if(d.phase==='rest'&&(!int(d.deadline,0,8640000000000000)||!int(d.restDuration,1,MAX_SECS)||!(d.paused===null||int(d.paused,0,MAX_SECS))||cursor(d)>=total(d)-1))return false;
- return d.logs.every((l,i)=>l&&l.round===Math.floor(i/17)+1&&(l.exercise===exercises[i%17].n||(legacyNames[i%17]!==undefined&&l.exercise===legacyNames[i%17]))&&l.target===exercises[i%17].target&&typeof l.done==='boolean'&&typeof l.resistance==='string'&&l.resistance.length<=120&&int(l.reps,0,999)&&(l.repsOther===null||int(l.repsOther,0,999)));
+ const moves=workoutExercises(d);
+ return d.logs.every((l,i)=>l&&l.round===Math.floor(i/17)+1&&(l.exercise===moves[i%17].n||(d.plan!==3&&legacyNames[i%17]!==undefined&&l.exercise===legacyNames[i%17]))&&l.target===moves[i%17].target&&typeof l.done==='boolean'&&typeof l.resistance==='string'&&l.resistance.length<=120&&int(l.reps,0,999)&&(l.repsOther===null||int(l.repsOther,0,999)));
 }
 function validateState(s){
  if(s.circuitConfig!==undefined&&!validConfig(s.circuitConfig))throw Error('Invalid Circuit 17 settings');
  if(s.circuitDraft!=null){
   if(!validDraft(s.circuitDraft))throw Error('Invalid Circuit 17 workout draft');
   const d=s.circuitDraft;
-  if(d.plan!==2){
+  if(d.plan!==2&&d.plan!==3){
    // Preserve recorded movements. Unrecorded counters for a changed movement
    // cannot safely carry over to its replacement.
    const changed=d.phase==='exercise'&&legacyNames[d.index]!==undefined;
@@ -52,7 +76,7 @@ function validateState(s){
 }
 function start(s,ms=Date.now()){
  if(s.circuitDraft)throw Error('Resume or finish the existing workout first');
- const d={plan:2,start:ms,settings:config(s),round:1,index:0,phase:'exercise',logs:[],reps:0,repsOther:0,side:'left',load:''};
+ const d={plan:3,start:ms,settings:config(s),round:1,index:0,phase:'exercise',logs:[],reps:0,repsOther:0,side:'left',load:''};
  return {...s,circuitDraft:d};
 }
 const elapsed=(d,ms=Date.now())=>Math.min(MAX_SECS,Math.max(0,Math.floor((ms-d.start)/1000)));
@@ -90,7 +114,7 @@ function action(s,a,arg,ms,Core){
   else if(d.restDuration<=MAX_SECS-15){d.restDuration+=15;if(d.paused!==null)d.paused+=15;else d.deadline+=15000}
  }else if(a==='load'){if(d.phase!=='exercise')throw Error('No active movement');d.load=String(arg??'').slice(0,120)}
  else if(a==='rep'){if(d.phase!=='exercise')throw Error('No active movement');const k=d.side==='right'?'repsOther':'reps';d[k]=Math.max(0,Math.min(999,d[k]+(arg===-1?-1:1)))}
- else if(a==='side'){if(d.phase!=='exercise'||!exercises[d.index].side)throw Error('No second side');d.side=d.side==='left'?'right':'left'}
+ else if(a==='side'){if(d.phase!=='exercise'||!workoutExercises(d)[d.index].side)throw Error('No second side');d.side=d.side==='left'?'right':'left'}
  else throw Error('Unknown workout action');
  return {...s,circuitDraft:d};
 }
@@ -98,15 +122,15 @@ function cDate(at){return new Date(at).toLocaleDateString('en-AU',{timeZone:'Aus
 function dayKey(at){const p=new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(at)),g=t=>p.find(x=>x.type===t).value;return g('year')+'-'+g('month')+'-'+g('day')}
 const timer=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 const duration=s=>Math.floor(s/60)+'m '+String(s%60).padStart(2,'0')+'s';
-const media=(e,i,small=false)=>'<img class="'+(small?'c17-thumb':'c17-demo')+'" src="./circuit/exercises/'+String(i+1).padStart(2,'0')+'.webp" alt="'+esc(e.n)+' illustrated start and movement poses" '+(small?'loading="lazy"':'')+' decoding="async">';
+const media=(e,i,small=false)=>'<img class="'+(small?'c17-thumb':'c17-demo')+'" src="'+esc(e.img||'./circuit/exercises/'+String(i+1).padStart(2,'0')+'.webp')+'" alt="'+esc(e.n)+' illustrated start and movement poses" '+(small?'loading="lazy"':'')+' decoding="async">';
 const btn=(label,a,cls='subtle',arg='')=>'<button type="button" class="'+cls+'" data-c17="'+a+'"'+(arg!==''?' data-arg="'+esc(arg)+'"':'')+'>'+esc(label)+'</button>';
 const guide=e=>'<ol class="c17-steps">'+e.steps.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol><div class="c17-tip"><strong>Technique tip</strong><p>'+esc(e.tip)+'</p></div>';
-let screen='home',query='',filter='All',selected=null,lastSaved=null;
+let screen='home',query='',selected=null,lastSaved=null;
 function list(s){
- return '<label>Search exercises<input id="c17Search" type="search" placeholder="Exercise, equipment, muscle group" value="'+esc(query)+'"></label><div class="c17-tabs">'+['All','Kettlebell','Bodyweight'].map(f=>btn(f,'filter',f===filter?'c17-active':'subtle',f)).join('')+'</div><div id="c17Results">'+libraryResults()+'</div>';
+ return '<label>Search exercises<input id="c17Search" type="search" placeholder="Exercise, equipment, muscle group" value="'+esc(query)+'"></label><div id="c17Results">'+libraryResults()+'</div>';
 }
 function libraryResults(){
- const q=query.trim().toLowerCase();const rows=exercises.map((e,i)=>({e,i})).filter(({e})=>(filter==='All'||e.type.includes(filter))&&(!q||(e.n+' '+e.gear+' '+e.area).toLowerCase().includes(q)));
+ const q=query.trim().toLowerCase();const rows=exercises.map((e,i)=>({e,i})).filter(({e})=>(!q||(e.n+' '+e.gear+' '+e.area).toLowerCase().includes(q)));
  return rows.length?rows.map(({e,i})=>'<button type="button" data-c17="detail" data-arg="'+i+'" class="c17-exercise-row">'+media(e,i,true)+'<span><strong>'+esc(e.n)+'</strong><small>'+esc(e.gear)+' · '+esc(e.area)+'</small></span><span>'+esc(e.target)+'</span></button>').join(''):'<p class="note">No matching exercises.</p>';
 }
 function history(s){
@@ -116,19 +140,19 @@ function history(s){
 function lastLoad(s,name){const h=[...(s.circuitSessions||[])].sort((a,b)=>b.at.localeCompare(a.at));for(const x of h)for(const e of [...x.entries].reverse())if(e.done&&e.exercise===name&&e.resistance)return e.resistance;return ''}
 function home(s,Core,today){
  const c=config(s),d=s.circuitDraft,a=Core.circuitSummary(s.circuitSessions||[],today,7);
- return '<section class="hero c17-hero"><div><span class="eyebrow">STRENGTH · FULL BODY</span><h2>Ready to train?</h2><p>Kettlebell and bodyweight · no bands required</p>'+btn(d?'Resume workout':'Start workout',d?'resume':'start','c17-start')+'</div><div class="count"><strong>17</strong><small>exercises per round</small></div></section>'+
+ return '<section class="hero c17-hero"><div><span class="eyebrow">STRENGTH · FULL BODY</span><h2>Ready to train?</h2><p>One kettlebell · full-body strength</p>'+btn(d?'Resume workout':'Start workout',d?'resume':'start','c17-start')+'</div><div class="count"><strong>17</strong><small>exercises per round</small></div></section>'+
  '<div class="c17-mini-grid"><div class="card"><span class="label">Last 7 days</span><div class="value">'+a.sessions+' <small>sessions</small></div></div><div class="card"><span class="label">Recorded circuit time</span><div class="value">'+Math.round(a.seconds/60)+' <small>min</small></div></div></div>'+
- (d?'<section class="card"><h3>Workout in progress</h3><p>Round '+d.round+' of '+d.settings.rounds+' · '+d.logs.length+' movements recorded</p></section>':'<section class="card"><h3>Session setup</h3><div class="fields c17-setup"><label>Rounds<select id="c17Rounds">'+[1,2,3].map(x=>'<option '+(x===c.rounds?'selected':'')+'>'+x+'</option>').join('')+'</select></label><label>Exercise rest (s)<input id="c17Rest" type="number" min="0" max="180" step="15" value="'+c.rest+'"></label><label>Round rest (s)<input id="c17RoundRest" type="number" min="0" max="300" step="15" value="'+c.roundRest+'"></label></div><p class="note">Choose manageable resistance and rest as needed.</p></section>')+
+ (d?'<section class="card"><h3>Workout in progress</h3><p>Round '+d.round+' of '+d.settings.rounds+' · '+d.logs.length+' movements recorded</p>'+(d.plan!==3?'<p class="note">Finish your previous plan as saved. Your next workout uses the new kettlebell circuit.</p>':'')+'</section>':'<section class="card"><h3>Session setup</h3><div class="fields c17-setup"><label>Rounds<select id="c17Rounds">'+[1,2,3].map(x=>'<option '+(x===c.rounds?'selected':'')+'>'+x+'</option>').join('')+'</select></label><label>Exercise rest (s)<input id="c17Rest" type="number" min="0" max="180" step="15" value="'+c.rest+'"></label><label>Round rest (s)<input id="c17RoundRest" type="number" min="0" max="300" step="15" value="'+c.roundRest+'"></label></div><p class="note">Start with one round. Select a manageable weight for each movement, rest as needed, and skip any movement you cannot control safely.</p></section>')+
  '<section class="card"><div class="row"><h3>Exercise sequence</h3>'+btn('All 17 exercises','screen','subtle','library')+'</div>'+exercises.slice(0,3).map((e,i)=>'<button class="c17-exercise-row" type="button" data-c17="detail" data-arg="'+i+'">'+media(e,i,true)+'<span><strong>'+esc(e.n)+'</strong><small>'+esc(e.target)+'</small></span></button>').join('')+'</section>';
 }
 function workout(s){
  const d=s.circuitDraft;if(!d)return '';
- const e=exercises[d.index],pos=cursor(d),next=exercises[(d.index+1)%17];
+ const moves=workoutExercises(d),e=moves[d.index],pos=cursor(d),next=moves[(d.index+1)%17];
  const top='<div class="card c17-progress"><div class="row"><strong>Round '+d.round+' / '+d.settings.rounds+' · Exercise '+(d.index+1)+' / 17</strong><span id="c17Elapsed">'+timer(elapsed(d))+'</span></div><div class="meter" role="progressbar" aria-label="Recorded circuit movements" aria-valuemin="0" aria-valuemax="'+total(d)+'" aria-valuenow="'+d.logs.length+'"><i style="width:'+100*d.logs.length/total(d)+'%"></i></div><p class="note">'+d.logs.length+' of '+total(d)+' movements recorded</p></div>';
  const bottom='<div class="c17-actions">'+btn('Return to Circuit home','screen','subtle','home')+btn('End & save workout','end','subtle')+btn('Discard workout','discard-confirm','subtle')+'</div>';
  if(d.phase==='rest')return top+'<section class="card c17-rest"><h2>'+(d.index===16?'Round recovery':'Take a breather')+'</h2><div id="c17Timer" class="c17-timer" role="timer">'+timer(remaining(d))+'</div><p class="note">'+(d.paused!==null?'Timer paused':'Recovery time')+'</p><div class="c17-actions">'+btn(d.paused!==null?'Resume timer':'Pause timer','pause')+btn('+15 seconds','add-rest')+btn('Continue workout','next','c17-start')+'</div><p>Up next: <strong>'+esc(next.n)+'</strong></p></section>'+bottom;
  const prev=e.gear==='Kettlebell'?lastLoad(s,e.n):'',rep=d.side==='right'?d.repsOther:d.reps;
- return top+'<section class="card c17-current"><span class="eyebrow">Now training</span><h2>'+esc(e.n)+'</h2><p class="note">'+esc(e.gear)+' · '+esc(e.area)+'</p>'+(d.updatedMovement?'<p class="note">This movement was updated to a band-free alternative. Previous recorded movements remain in your workout; the current movement counters have been reset.</p>':'')+media(e,d.index)+'<p class="note">Exercise illustration. Follow the technique cues.</p><div class="c17-rep"><div><span class="label">Target</span><strong>'+esc(e.target)+'</strong></div>'+(!e.distance?'<div><span class="label">'+(e.side?(d.side==='left'?'Left':'Right')+' side':'Rep counter')+'</span><div class="c17-counter">'+btn('−','rep','subtle',-1)+'<strong>'+rep+'</strong>'+btn('+','rep','subtle',1)+'</div>'+(e.side?btn('Switch side','side','subtle'):'')+'</div>':'')+'</div>'+
+ return top+'<section class="card c17-current"><span class="eyebrow">Now training</span><h2>'+esc(e.n)+'</h2><p class="note">'+esc(e.gear)+' · '+esc(e.area)+'</p>'+(d.updatedMovement?'<p class="note">This movement was updated to a band-free alternative. Previous recorded movements remain in your workout; the current movement counters have been reset.</p>':'')+media(e,d.index)+'<p class="note">Exercise illustration. Follow the technique cues.</p><div class="c17-rep"><div><span class="label">Target</span><strong>'+esc(e.target)+'</strong></div>'+(!e.distance?'<div><span class="label">'+(e.side?(e.n==='Kettlebell halo'?(d.side==='left'?'Clockwise':'Anticlockwise'):(d.side==='left'?'Left':'Right')+' side'):'Rep counter')+'</span><div class="c17-counter">'+btn('−','rep','subtle',-1)+'<strong>'+rep+'</strong>'+btn('+','rep','subtle',1)+'</div>'+(e.side?btn('Switch side','side','subtle'):'')+'</div>':'')+'</div>'+
  '<label>Resistance used (optional)<input id="c17Load" maxlength="120" value="'+esc(d.load)+'" placeholder="'+esc(prev?'Last used: '+prev:(e.gear==='Bodyweight'?'Bodyweight':'e.g. 8 kg'))+'"></label>'+(prev&&!d.load?btn('Use last resistance','use-load','subtle',prev):'')+
  '<div class="c17-actions">'+btn('Skip exercise','skip')+btn('Exercise complete','done','c17-start')+'</div><details><summary>Technique cues</summary>'+guide(e)+'</details></section>'+(pos<total(d)-1?'<section class="card"><span class="label">Up next</span><strong> '+esc(next.n)+'</strong></section>':'')+bottom;
 }
@@ -161,8 +185,7 @@ function bind(host){
   const a=b.dataset.c17,arg=b.dataset.arg;
   if(a==='screen'){screen=arg;redraw(true);return}
   if(a==='detail'){selected=Number(arg);screen='detail';redraw(true);return}
-  if(a==='filter'){filter=arg;redraw();return}
-  if(a==='resume'){screen='workout';redraw(true);return}
+   if(a==='resume'){screen='workout';redraw(true);return}
   if(a==='discard-confirm'){if(confirm('Discard this in-progress workout? Recorded movements in this draft will be lost.')){if(commit('discard')){screen='home';redraw(true)}}return}
   if(a==='end'){
    const d=host.state().circuitDraft;if(!d)return;

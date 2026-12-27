@@ -36,16 +36,26 @@ test('partial finish persists only logged movements; discard does not create ses
  assert.throws(()=>S.validateState({...next,circuitDraft:{...next.circuitDraft,index:99}}),/draft/);
 });
 
-test('all 17 movements need only a kettlebell or bodyweight, with original muscle groups and targets',()=>{
+test('all 17 new movements use a single kettlebell, cover the full body and have cached illustrations',()=>{
  assert.equal(S.exercises.length,17);
- assert.ok(S.exercises.every(e=>['Kettlebell','Bodyweight'].includes(e.gear)&&e.type.length===1&&e.type[0]===e.gear));
- const expected={0:['Kettlebell bicep curls','Arms','10 reps'],1:['Prone T raises','Upper back','10 reps'],4:['Quadruped glute kickbacks','Glutes','12 reps per side'],5:['Side-lying hip abductions','Glutes · Hips','12 reps per side'],6:['Single-arm kettlebell floor press','Chest','10 reps per side'],7:['Plank shoulder taps','Core','6 reps per side'],8:['Single-arm kettlebell row','Back','10 reps per side'],9:['Controlled rotational punches','Core · Shoulders','10 reps per side']};
- for(const [i,[n,area,target]] of Object.entries(expected))assert.deepEqual([S.exercises[i].n,S.exercises[i].area,S.exercises[i].target],[n,area,target]);
- assert.match(S.view(C.blank(),C,'2026-12-27'),/no bands required/);
+ assert.ok(S.exercises.every(e=>e.gear==='Kettlebell'&&e.type.length===1&&e.type[0]==='Kettlebell'));
+ const areas=S.exercises.map(e=>e.area).join(' ');
+ for(const group of ['Quads','Glutes','Hamstrings','Back','Chest','Shoulders','Arms','Triceps','Calves','Core','Grip'])assert.ok(areas.includes(group),group);
+ const sw=fs.readFileSync('sw.js','utf8');
+ for(const e of S.exercises){assert.ok(fs.statSync(e.img).size>0,e.img);if(e.img.includes('fullbody'))assert.ok(sw.includes(e.img.split('/').pop().replace('.webp','')));}
+ assert.match(S.view(C.blank(),C,'2026-12-27'),/One kettlebell/);
+});
+test('V5.8 draft continues its saved sequence without rewriting existing entries or counters',()=>{
+ let s=doIt(C.blank(),'config',{rounds:1,rest:0,roundRest:0});
+ s=doIt(s,'start');assert.equal(s.circuitDraft.plan,3);s.circuitDraft.plan=2;
+ s=doIt(s,'load','8 kg');s=doIt(s,'rep',1);s=doIt(s,'done');s=doIt(s,'rep',1);
+ const old=structuredClone(s.circuitDraft);S.validateState(s);assert.deepEqual(s.circuitDraft,old);
+ s=doIt(s,'done');s=doIt(s,'finish');assert.equal(s.circuitSessions[0].entries[0].exercise,'Kettlebell bicep curls');assert.equal(s.circuitSessions[0].entries[1].exercise,'Prone T raises');
+ const history=structuredClone(s.circuitSessions);s=doIt(s,'start',null,at+3000);assert.equal(s.circuitDraft.plan,3);s=doIt(s,'done');assert.equal(s.circuitDraft.logs[0].exercise,'Kettlebell goblet squat');assert.deepEqual(s.circuitSessions,history);
 });
 test('legacy workout draft preserves recorded band movements but resets an unfinished replacement',()=>{
  let s=doIt(C.blank(),'config',{rounds:1,rest:0,roundRest:0});
- s=doIt(s,'start');s=doIt(s,'load','8 kg and band');s=doIt(s,'rep',1);s=doIt(s,'done');
+ s=doIt(s,'start');s.circuitDraft.plan=2;s=doIt(s,'load','8 kg and band');s=doIt(s,'rep',1);s=doIt(s,'done');
  const d=s.circuitDraft;delete d.plan;d.logs[0].exercise='Bicep curls';d.load='medium band';d.reps=4;
  const oldLogs=structuredClone(d.logs);
  assert.ok(S.validDraft(d));S.validateState(s);
@@ -57,7 +67,7 @@ test('legacy workout draft preserves recorded band movements but resets an unfin
  assert.equal(s.circuitSessions[0].entries[1].exercise,'Prone T raises');
 });
 test('legacy paused rest and completed workout history retain their original values',()=>{
- let s=doIt(C.blank(),'start');s=doIt(s,'done');s=doIt(s,'pause');
+ let s=doIt(C.blank(),'start');s.circuitDraft.plan=2;s=doIt(s,'done');s=doIt(s,'pause');
  delete s.circuitDraft.plan;s.circuitDraft.logs[0].exercise='Bicep curls';
  const old=structuredClone(s.circuitDraft);
  S.validateState(s);
