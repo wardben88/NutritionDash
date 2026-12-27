@@ -11,8 +11,9 @@ test('primary destinations and utilities are in the mobile navigation',()=>{
  assert.match(overlay,/btn.onclick=\(\)=>\{go\('data'\)/);
  assert.doesNotMatch(overlay,/AndroidSync\.circuit\(\)/);
 });
-test('dark shell, navigation and platform bars use consistent colours',()=>{
- assert.match(css,/:root\{color-scheme:dark;--bg:#10141c/);
+test('violet workspace preserves dark navigation and platform bars',()=>{
+ assert.match(css,/:root\{color-scheme:light;--bg:#f5f5fa/);
+ assert.match(css,/nav\{background:#211f33/);
  assert.match(css,/@media\(max-width:1023px\)\{\s*nav\{position:fixed;bottom:0/);
  assert.match(html,/<meta name="theme-color" content="#10141c">/);
  assert.equal(JSON.parse(fs.readFileSync('manifest.webmanifest')).theme_color,'#10141c');
