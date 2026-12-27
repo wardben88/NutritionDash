@@ -52,7 +52,7 @@ internal object NativeSync {
                         val rf=data.optJSONArray("renphoBodyFat")?.length() ?: 0
                         val warnings=data.optJSONArray("warnings")
                         val warningText=(0 until (warnings?.length() ?: 0)).joinToString(" · ") { warnings?.optString(it).orEmpty() }
-                        store.status("health","$n food-log days · $rw RENPHO weights · $rf RENPHO body fat · $w other weights" + if(warningText.isNotEmpty()) " · $warningText" else "",true)
+                        store.status("health","$n MyNetDiary food-log days · $rw RENPHO weights · $rf RENPHO body fat · $w other weights" + if(warningText.isNotEmpty()) " · $warningText" else "",true)
                     }
                 } catch(e: CancellationException) { throw e }
                 catch(e: Exception) { store.status("health",if(e is IllegalStateException) (e.message ?: "Health Connect unavailable") else "Health Connect read failed. Check permissions. Existing imports kept.",false) }

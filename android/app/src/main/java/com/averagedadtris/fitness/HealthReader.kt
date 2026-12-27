@@ -8,6 +8,7 @@ import androidx.health.connect.client.records.NutritionRecord
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.BodyFatRecord
 import androidx.health.connect.client.records.Record
+import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import org.json.JSONArray
@@ -23,16 +24,17 @@ internal object HealthReader {
     val WEIGHT = HealthPermission.getReadPermission(WeightRecord::class)
     val BODY_FAT = HealthPermission.getReadPermission(BodyFatRecord::class)
     val basePermissions = setOf(NUTRITION, WEIGHT, BODY_FAT)
+    private const val MYNETDIARY = "com.fourtechnologies.mynetdiary.ad"
     private const val RENPHO = "com.renpho.health"
     private val zone = ZoneId.of("Australia/Brisbane")
     fun backgroundAvailable(c: HealthConnectClient) =
         c.features.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND) ==
             HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
     fun available(context: Context) = HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE
-    private suspend fun <T: Record> readAll(client: HealthConnectClient, type: KClass<T>, time: TimeRangeFilter): List<T> {
+    private suspend fun <T: Record> readAll(client: HealthConnectClient, type: KClass<T>, time: TimeRangeFilter, origins: Set<DataOrigin> = emptySet()): List<T> {
         val list = ArrayList<T>(); var page: String? = null
         do {
-            val result = client.readRecords(ReadRecordsRequest(recordType=type, timeRangeFilter=time, pageSize=1000, pageToken=page))
+            val result = client.readRecords(ReadRecordsRequest(recordType=type, timeRangeFilter=time, dataOriginFilter=origins, pageSize=1000, pageToken=page))
             list.addAll(result.records); page = result.pageToken
             require(list.size < 100000) { "Health Connect record limit reached" }
         } while (page != null)
@@ -53,13 +55,13 @@ internal object HealthReader {
         val renphoBodyFat = JSONArray()
         val warnings = mutableListOf<String>()
         if (NUTRITION in grants) {
-            val all = readAll(client, NutritionRecord::class, time)
-            // Select Cronometer only, never sum duplicate foods from other apps.
-            val cron = all.filter { it.metadata.dataOrigin.packageName.startsWith("com.cronometer.") || it.metadata.dataOrigin.packageName=="com.cronometer" }
+            // Select only the free Android MyNetDiary app. Never sum the same food from other providers.
+            val records = readAll(client, NutritionRecord::class, time, setOf(DataOrigin(MYNETDIARY)))
+                .filter { it.metadata.dataOrigin.packageName == MYNETDIARY }
                 .distinctBy { it.metadata.id }
-            if (cron.isEmpty()) warnings.add("No Cronometer food records found; enable Food sharing in Cronometer.")
-            for ((date, rows) in cron.groupBy { it.startTime.atZone(zone).toLocalDate().toString() }.toSortedMap()) {
-                val row = JSONObject().put("date",date).put("source","Cronometer · Health Connect").put("complete",false)
+            if (records.isEmpty()) warnings.add("No MyNetDiary food records found; enable Nutrition write access in MyNetDiary.")
+            for ((date, rows) in records.groupBy { it.startTime.atZone(zone).toLocalDate().toString() }.toSortedMap()) {
+                val row = JSONObject().put("date",date).put("source","MyNetDiary · Health Connect").put("complete",false)
                 fun total(key:String, values:List<Double?>) {
                     val n=values.filterNotNull().filter { it.isFinite() && it>=0 }
                     row.put(key, if(n.isEmpty()) JSONObject.NULL else n.sum())
@@ -70,6 +72,17 @@ internal object HealthReader {
                 total("fat",rows.map { it.totalFat?.inGrams })
                 total("fiber",rows.map { it.dietaryFiber?.inGrams })
                 total("sodium",rows.map { it.sodium?.inGrams?.times(1000) })
+                total("potassium",rows.map { it.potassium?.inGrams?.times(1000) })
+                total("magnesium",rows.map { it.magnesium?.inGrams?.times(1000) })
+                total("calcium",rows.map { it.calcium?.inGrams?.times(1000) })
+                total("iron",rows.map { it.iron?.inGrams?.times(1000) })
+                total("caffeine",rows.map { it.caffeine?.inGrams?.times(1000) })
+                total("vitaminC",rows.map { it.vitaminC?.inGrams?.times(1000) })
+                total("b12",rows.map { it.vitaminB12?.inGrams?.times(1_000_000) })
+                total("folate",rows.map { it.folate?.inGrams?.times(1_000_000) })
+                total("vitaminD",rows.map { it.vitaminD?.inGrams?.times(40_000_000) })
+                total("zinc",rows.map { it.zinc?.inGrams?.times(1000) })
+                total("saturatedFat",rows.map { it.saturatedFat?.inGrams })
                 nutrition.put(row)
             }
         } else warnings.add("Nutrition permission not granted")
@@ -99,6 +112,6 @@ internal object HealthReader {
             }
             if (records.isEmpty()) warnings.add("No RENPHO body fat records found; check RENPHO sharing and take a measurement.")
         } else warnings.add("Body fat permission not granted; select Manage permissions")
-        return JSONObject().put("nutrition",nutrition).put("weights",weights).put("renphoWeights",renphoWeights).put("renphoBodyFat",renphoBodyFat).put("warnings",JSONArray(warnings)).put("fetchedAt",Instant.now().toString())
+        return JSONObject().put("nutrition",nutrition).put("nutritionProvider",MYNETDIARY).put("weights",weights).put("renphoWeights",renphoWeights).put("renphoBodyFat",renphoBodyFat).put("warnings",JSONArray(warnings)).put("fetchedAt",Instant.now().toString())
     }
 }
