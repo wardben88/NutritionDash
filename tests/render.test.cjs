@@ -161,3 +161,11 @@ test('V8 coaching surfaces render, preserve V7 records and save new fields witho
  app.go('strength');assert.match(app.main.innerHTML,/Hold progression/);
  assert.deepEqual(JSON.parse(run('JSON.stringify(state.workouts)')),s.workouts);
 });
+test('V9 coach, scheduling, race week and nutrition surfaces render and preserve imported records',()=>{
+ const C=require('../core.js'),s=C.blank(),b=boot(JSON.stringify(s)),run=x=>vm.runInContext(x,b.context);
+ for(const [p,expected] of Object.entries({coach:'Private offline',schedule:'Training availability',race:'Projected finish range',nutrition:'Nutrition periodisation',fuel:'Race simulation'})){b.go(p);assert.ok(b.main.innerHTML.includes(expected),p);}
+ b.go('coach');run("v9Save({id:'v9Question'},{question:'Ironman forecast'},structuredClone(state))");assert.match(b.main.innerHTML,/Not enough recorded sessions/);
+ b.go('schedule');run("v9Save({id:'v9Availability'},{date:today(),minutes:'45'},structuredClone(state))");assert.equal(run('state.availability[0].minutes'),45);
+ b.go('race');run("v9Save({id:'v9Checklist'},{kit:'on'},structuredClone(state))");assert.equal(run('state.raceChecklist[0]'),'kit');
+ assert.deepEqual(JSON.parse(run('JSON.stringify(state.workouts)')),s.workouts);
+});

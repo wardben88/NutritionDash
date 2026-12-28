@@ -1,4 +1,4 @@
-name: Fitness Dashboard Android V8.0
+name: Fitness Dashboard Android V9.0
 on:
   push:
     branches: [main, android-auto-sync-v4]
@@ -28,13 +28,13 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
       - name: Test private sync merge
-        run: node --test tests/{circuit,insights,navigation,progress,render,v58,v60,v61-calendar,v62-nutrition,v71-adaptive-nutrition,v80-coach}.test.cjs android/tests/sync.test.cjs
+        run: node --test tests/{circuit,insights,navigation,progress,render,v58,v60,v61-calendar,v62-nutrition,v71-adaptive-nutrition,v80-coach,v90-coach}.test.cjs android/tests/sync.test.cjs
       - name: Package dashboard
         run: gradle -p android :app:assembleDebug --no-daemon
       - name: Publish APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Fitness-Dashboard-V8.0
+          name: Fitness-Dashboard-V9.0
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - name: Publish SDK signing tool for local signing

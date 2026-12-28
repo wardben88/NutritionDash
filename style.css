@@ -700,3 +700,6 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #v8Fuel button{margin-top:12px}
 .v8-strength{border-left:3px solid var(--accent)}
 @media(max-width:480px){.v8-check .fields,#v8Fuel .fields{grid-template-columns:repeat(2,minmax(0,1fr))}.v8-check select,#v8Fuel input,#v8Fuel select{min-width:0;width:100%}}
+
+/* V9 coach controls, using the existing graphite palette. */
+.v9-action{border-left:3px solid var(--accent)}.v9-prompts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.v9-prompts button{max-width:100%;white-space:normal}.v9-answer{margin-top:14px;padding:12px;border-radius:12px;background:#202b37}.v9-answer p{margin:6px 0}.v9-action .goal-card-heading{flex-wrap:wrap}.v9-action .coach-list{margin-top:12px}

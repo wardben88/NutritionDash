@@ -65,7 +65,11 @@ function validBackup(b){if(!b||b.version!==1)throw Error('Unsupported backup ver
 }if(b.fuelPractices!==undefined){
  const a=b.fuelPractices,valid=(v,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=max;
  if(!Array.isArray(a)||a.length>4000||new Set(a.map(r=>r?.date+'|'+r?.sport)).size!==a.length||!a.every(r=>r&&iso(r.date)&&['Swim','Bike','Run','Brick'].includes(r.sport)&&valid(r.hours,24)&&r.hours>0&&valid(r.gels,100)&&Number.isInteger(r.gels)&&valid(r.mix,100)&&valid(r.water,24000)&&valid(r.carbGel,150)&&valid(r.carbMix,200)&&valid(r.sodiumGel,2000)&&valid(r.sodiumMix,3000)&&valid(r.capacity,10000)&&['planned','comfortable','some symptoms','significant symptoms'].includes(r.tolerance)&&typeof r.heat==='boolean'))throw Error('Invalid race fuel practice records');
-}if(b.coachNotifications!==undefined&&typeof b.coachNotifications!=='boolean')throw Error('Invalid reminder setting');
+}if(b.availability!==undefined){
+ const a=b.availability;if(!Array.isArray(a)||a.length>4000||new Set(a.map(x=>x?.date)).size!==a.length||!a.every(x=>x&&iso(x.date)&&Number.isInteger(x.minutes)&&x.minutes>=0&&x.minutes<=1440))throw Error('Invalid personal availability');
+}if(b.raceChecklist!==undefined&&(!Array.isArray(b.raceChecklist)||new Set(b.raceChecklist).size!==b.raceChecklist.length||!b.raceChecklist.every(x=>['kit','nutrition','travel','bike','plan','sleep'].includes(x))))throw Error('Invalid race checklist');
+if(b.fuelPractices!==undefined&&!b.fuelPractices.every(x=>(x.temperature==null||typeof x.temperature==='number'&&Number.isFinite(x.temperature)&&x.temperature>=-10&&x.temperature<=60)&&(x.humidity==null||typeof x.humidity==='number'&&Number.isFinite(x.humidity)&&x.humidity>=0&&x.humidity<=100)&&(x.notes===undefined||typeof x.notes==='string'&&x.notes.length<=500)&&(x.simulation===undefined||typeof x.simulation==='boolean')))throw Error('Invalid practice details');
+if(b.coachNotifications!==undefined&&typeof b.coachNotifications!=='boolean')throw Error('Invalid reminder setting');
 return removeRetiredScans(b)}
 const day=d=>new Date(d+'T00:00:00Z').getTime()/864e5;
 const fromDay=n=>new Date(n*864e5).toISOString().slice(0,10);

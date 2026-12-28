@@ -176,6 +176,59 @@ function circuitAdvice(state,activity,end,recovery){
  const sessions=(state.circuitSessions||[]).filter(h=>localDay(h.at)>=C.fromDay(C.day(end)-7)&&localDay(h.at)<end&&h.entries.some(e=>e.done));
  return sessions.length<2?'Start with your usual manageable resistance and one round; build consistent technique and recovery first.':'Review movement-level progression. Increase only one variable, if comfortable and consistent; do not add extra rounds automatically.';
 }
-const api={checkIn,combinedRecovery,dailyCoach,fuelTotals,readinessByDiscipline,zoneReview,circuitAdvice,historyRows,parsePlan,mergePlan,planFor,calendar,compliance,creditRows,readiness,todayAdvice,coverage,raceRange,sport};
+// V9: advice only, based on the same imported plan and recorded evidence.
+function adaptiveDay(state,activity,end,recovery){
+ const a=dailyCoach(state,activity,end,recovery),d=a.today;
+ const available=(state.availability||[]).find(x=>x.date===end);
+ const plannedMinutes=Math.round((d.hours||0)*60);
+ const conflict=available&&d.known&&plannedMinutes>available.minutes;
+ const pending=d.groups.filter(g=>g.goal>0&&(!g.hours||g.hours<g.goal));
+ const flags=a.recovery.signals.filter(s=>s.flag);
+ const recentChecks=(state.checkIns||[]).filter(x=>x.date<=end&&C.day(end)-C.day(x.date)<7);
+ const difficult=recentChecks.filter(x=>x.fatigue==='high'||x.sleep==='poor'||x.soreness==='high'||x.stress==='high').length;
+ let action=!d.known?'Confirm plan':d.rest?'Rest as planned':a.recovery.kind==='caution'?'Review / reduce effort':conflict?'Reschedule for review':!d.entries.length?'Verify schedule':a.recovery.kind==='neutral'?'Follow plan cautiously':'Follow plan';
+ const reasons=[...a.priorities];
+ if(conflict)reasons.unshift('Planned '+plannedMinutes+' min exceeds your available '+available.minutes+' min. Review timing or shortening with your plan; avoid stacking missed sessions.');
+ if(difficult>=2)reasons.unshift(difficult+' difficult check-ins in the past seven days. Review recurring fatigue and maintain recovery fuel.');
+ return {...a,action,reasons,flags,difficult,conflict,available,plannedMinutes,pending};
+}
+function forecast(race,activity,end){
+ const ranges=raceRange(race,activity,end);
+ const legs=race.legs.map(l=>({...l,range:ranges.find(x=>x.sport===l.sport)}));
+ const complete=legs.every(l=>l.range.min!=null&&l.range.max!=null);
+ return {legs,finish:race.finish,transition:race.transition,range:complete?[legs.reduce((s,l)=>s+l.range.min,race.transition),legs.reduce((s,l)=>s+l.range.max,race.transition)]:null,
+ confidence:!race.complete?'Missing discipline data':race.limited||!complete?'Limited evidence':'Multiple long-session samples'};
+}
+function practiceReview(state,end){
+ const rows=(state.fuelPractices||[]).filter(x=>x.date<=end&&C.day(end)-C.day(x.date)<56&&x.tolerance!=='planned').sort((a,b)=>b.date.localeCompare(a.date));
+ const heat=rows.filter(x=>x.heat),simulations=rows.filter(x=>x.simulation);
+ const comfortable=rows.filter(x=>x.tolerance==='comfortable'),symptoms=rows.filter(x=>x.tolerance!=='comfortable');
+ return {rows,heat,simulations,comfortable,symptoms,comfortableBySport:['Swim','Bike','Run','Brick'].map(s=>({sport:s,latest:comfortable.find(x=>x.sport===s)||null}))};
+}
+function raceWeek(end,raceDate='2027-06-13'){
+ const remaining=C.day(raceDate)-C.day(end);
+ return {remaining,active:remaining>=0&&remaining<=7,phase:remaining<0?'Post race':remaining===0?'Race day':remaining<=7?'Race week':'Preparation'};
+}
+function scheduling(state,activity,end){
+ return calendar(state,activity,end,C.fromDay(C.day(end)+6),end).map(d=>{
+  const a=(state.availability||[]).find(x=>x.date===d.date),minutes=d.known&&d.hours!=null?Math.round(d.hours*60):d.rest?0:null;
+  return {...d,available:a?.minutes??null,minutes,conflict:a!=null&&minutes!=null&&minutes>a.minutes};
+ });
+}
+// Explicit offline intents rather than a simulated generative AI.
+function coachIntent(q){
+ const s=String(q).toLowerCase();
+ if(/heat|humid|sweat|fuel|hydrat|gel|stomach|simulat/.test(s))return 'fuel';
+ if(/ftp|threshold|css|test|zone/.test(s))return 'test';
+ if(/weight|nutrition|\beat\b|eating|calor|protein|carb|food/.test(s))return 'nutrition';
+ if(/fatigue|sleep|recovery|tired|sore|resting|body battery/.test(s))return 'recovery';
+ if(/race|ironman|finish|track|limit|weak/.test(s))return 'race';
+ if(/strength|circuit|kettle/.test(s))return 'strength';
+ if(/schedule|tomorrow|time|work|family/.test(s))return 'schedule';
+ if(/train|session|ride|run|swim|today|interval/.test(s))return 'training';
+ return null;
+}
+
+const api={adaptiveDay,forecast,practiceReview,raceWeek,scheduling,coachIntent,checkIn,combinedRecovery,dailyCoach,fuelTotals,readinessByDiscipline,zoneReview,circuitAdvice,historyRows,parsePlan,mergePlan,planFor,calendar,compliance,creditRows,readiness,todayAdvice,coverage,raceRange,sport};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.Coach=api;
 })(globalThis);
