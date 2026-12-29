@@ -107,10 +107,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         store=SyncStore(this)
         updater=AppUpdates(this,scope)
-        window.statusBarColor=Color.rgb(16,20,28)
-        window.navigationBarColor=Color.rgb(18,21,29)
+        window.statusBarColor=Color.rgb(238,237,233)
+        window.navigationBarColor=Color.rgb(238,237,233)
         web=WebView(this)
-        web.setBackgroundColor(Color.rgb(18,21,29))
+        web.setBackgroundColor(Color.rgb(238,237,233))
         web.layoutParams=ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT)
         web.setOnApplyWindowInsetsListener { v,insets ->
             val bars=insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())

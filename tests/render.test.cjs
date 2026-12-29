@@ -194,3 +194,13 @@ test('V10.1 editable event date, milestones, Garmin diagnostics and back navigat
  app.go('data');assert.match(app.main.innerHTML,/name="eventDate"[^>]*2027-07-01/);
  assert.equal(app.writes(),0);
 });
+test('V10.2 race analysis shortcut and weekly credit dial retain existing evidence labels',()=>{
+ const b=boot(null);
+ assert.match(b.main.innerHTML,/class="race-open" data-go="race"/);
+ assert.match(b.main.innerHTML,/Plan adherence, not a readiness score/);
+ b.go('training');
+ assert.match(b.main.innerHTML,/class="credit-dial" style="--credit:0%" aria-label="Plan duration credit unavailable"/);
+ assert.match(b.main.innerHTML,/Plan days known/);
+ assert.match(b.main.innerHTML,/Missing records may reflect incomplete imports/);
+ assert.equal(b.writes(),0);
+});
