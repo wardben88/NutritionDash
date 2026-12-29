@@ -50,7 +50,7 @@ function dayLoad(state,activity,date,today){
  const multiple=active.length>1||groups.filter(g=>g.load>0).length>1;
  const known=d.known&&!unknown&&(active.length>0||d.rest);
  let tier=hours>=4?3:hours>=1.5||multiple?2:hours>=.75||hard?1:0;
- if(d.strength.length&&!groups.some(g=>g.type==='Strength'))tier=Math.max(tier,1);
+ if(d.strength.length&&!groups.some(g=>g.type==='Strength'&&g.load>0))tier=Math.max(tier,1);
  if(hard)tier=Math.max(tier,1);
  // No plan or incomplete duration cannot certify a light day. Keep guidance qualitative.
  if(!known)tier=null;
@@ -118,3 +118,4 @@ function dayPlan(state,activity,date,today,recovery,review=weekReview(state,acti
 const api={LABELS,KEYS,settings,smartProfile,smartGuide,dayLoad,dayPlan,weekReview,during,add};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.NutritionCoach=api;
 })(globalThis);
+

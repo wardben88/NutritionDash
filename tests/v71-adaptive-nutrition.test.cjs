@@ -98,3 +98,10 @@ test('smart profile is backward compatible and preserved in backup/native sync',
  assert.throws(()=>C.validNutritionCoach({...s.nutritionCoach,smartProfile:{...profile,age:10}}));
  delete s.nutritionCoach.smartProfile;assert.ok(C.validNutritionCoach(s.nutritionCoach));assert.equal(N.smartProfile(s).enabled,true);assert.equal(N.smartProfile(s).age,null);
 });
+test('V10.1 local Circuit is never treated as a confirmed light day or snack-sized energy estimate',()=>{
+ const s=smart(plan(seed(),[today+',Day Off,Rest,0,0,']));
+ s.circuitSessions=[{at:today+'T01:00:00.000Z',seconds:1200,mode:'cindy',planned:null,rounds:1,entries:[{round:1,exercise:'Inverted rows',target:'5',resistance:'',done:true}]}];
+ const d=N.dayLoad(s,[],today,today);
+ assert.equal(d.explicitRest,false);assert.ok(d.tier>=1);
+ assert.equal(compute(s).smart,null);
+});
