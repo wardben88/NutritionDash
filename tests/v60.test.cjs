@@ -52,13 +52,13 @@ test('race scenario range needs multiple qualifying recorded sessions and exclud
  assert.equal(A.raceRange(race,a.slice(0,1),end)[0].min,null);
 });
 test('Circuit 17 quick mode and difficulty survive backup; previous history is retained',()=>{
- let s=C.blank();const run=(a,arg=null,t=Date.parse(at))=>s=S.action(s,a,arg,t,C);
+ let s=C.blank();const run=(a,arg=null,t=Date.parse(at))=>s=['start','quick-start'].includes(a)?S.startLegacy(s,t,a==='quick-start'):S.action(s,a,arg,t,C);
  run('config',{rounds:3,rest:0,roundRest:0});run('quick-start');assert.equal(s.circuitDraft.settings.rounds,1);assert.equal(s.circuitDraft.quick,true);run('load','8 kg');run('effort','easy');for(let i=0;i<10;i++)run('rep',1);
  assert.equal(S.validateState(C.validBackup(JSON.parse(JSON.stringify(s)))).circuitDraft.effort,'easy');run('done');assert.equal(s.circuitDraft.logs[0].effort,'easy');assert.equal(s.circuitDraft.effort,null);run('finish');assert.equal(s.circuitSessions[0].entries[0].effort,'easy');
  run('start',null,Date.parse(at)+10000);assert.equal(s.circuitDraft.settings.rounds,3);
 });
 test('adaptive suggestion needs two separate easy complete sets at identical load and target',()=>{
- const s=C.blank(),e=S.exercises[0],h=(date,effort,load='8 kg')=>({at:date+'T00:00:00.000Z',seconds:60,planned:17,rounds:1,entries:[{round:1,exercise:e.n,target:e.target,resistance:load,done:true,reps:10,repsOther:null,effort}]});
+ const s=C.blank(),e=S.legacyPlanExercises[0],h=(date,effort,load='8 kg')=>({at:date+'T00:00:00.000Z',seconds:60,planned:17,rounds:1,entries:[{round:1,exercise:e.n,target:e.target,resistance:load,done:true,reps:10,repsOther:null,effort}]});
  s.circuitSessions=[h(start,'easy')];assert.equal(S.progression(s,e).kind,'neutral');s.circuitSessions.push(h('2026-12-26','easy'));assert.equal(S.progression(s,e).kind,'good');assert.match(S.progression(s,e).message,/smallest available/);
  s.circuitSessions[1].entries[0].effort='hard';assert.equal(S.progression(s,e).kind,'caution');
  const a=structuredClone(s);assert.deepEqual(C.validBackup(a).circuitSessions,s.circuitSessions);

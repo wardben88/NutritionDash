@@ -127,12 +127,13 @@ function validCircuits(rows){
  if(!Array.isArray(rows)||rows.length>20000)throw Error('Invalid Circuit 17 history');
  const unique=new Set();
  for(const h of rows){
+  const cindy=h?.mode==='cindy',roundLimit=cindy?400:3,entryLimit=cindy?1200:51;
   if(!h||!circuitTime(h.at)||unique.has(h.at)||!circuitInteger(h.seconds,0,604800)||
-     !(h.planned===null||circuitInteger(h.planned,1,51))||!(h.rounds===null||circuitInteger(h.rounds,1,3))||
-     !Array.isArray(h.entries)||!h.entries.length||h.entries.length>51||(h.planned!==null&&h.entries.length>h.planned)||(h.rounds!==null&&h.planned!==null&&h.planned!==h.rounds*17))throw Error('Invalid Circuit 17 session');
+     !(h.planned===null||circuitInteger(h.planned,1,51))||!(h.rounds===null||circuitInteger(h.rounds,1,roundLimit))||(cindy&&(h.planned!==null||h.rounds===null||h.seconds>1200))||
+     !Array.isArray(h.entries)||!h.entries.length||h.entries.length>entryLimit||(h.planned!==null&&h.entries.length>h.planned)||(h.rounds!==null&&h.planned!==null&&h.planned!==h.rounds*17))throw Error('Invalid Circuit 17 session');
   unique.add(h.at);const seen=new Set();
   for(const e of h.entries){
-   if(!e||!circuitInteger(e.round,1,3)||(h.rounds!==null&&e.round>h.rounds)||typeof e.exercise!=='string'||!e.exercise.trim()||e.exercise.length>150||typeof e.target!=='string'||e.target.length>120||typeof e.resistance!=='string'||e.resistance.length>120||typeof e.done!=='boolean'||(e.effort!==undefined&&!['easy','moderate','hard'].includes(e.effort))||(e.reps!==undefined&&e.reps!==null&&!circuitInteger(e.reps,0,999))||(e.repsOther!==undefined&&e.repsOther!==null&&!circuitInteger(e.repsOther,0,999))||seen.has(circuitEntryKey(e)))throw Error('Invalid Circuit 17 exercise log');
+   if(!e||!circuitInteger(e.round,1,roundLimit)||(h.rounds!==null&&e.round>h.rounds)||typeof e.exercise!=='string'||!e.exercise.trim()||e.exercise.length>150||typeof e.target!=='string'||e.target.length>120||typeof e.resistance!=='string'||e.resistance.length>120||typeof e.done!=='boolean'||(e.effort!==undefined&&!['easy','moderate','hard'].includes(e.effort))||(e.reps!==undefined&&e.reps!==null&&!circuitInteger(e.reps,0,999))||(e.repsOther!==undefined&&e.repsOther!==null&&!circuitInteger(e.repsOther,0,999))||seen.has(circuitEntryKey(e)))throw Error('Invalid Circuit 17 exercise log');
    seen.add(circuitEntryKey(e));
   }
  }
@@ -173,7 +174,7 @@ function mergeCircuits(previous,incoming){
 function circuitSummary(rows,end,days){
  const first=day(end)-days+1,localDay=at=>{const parts=new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(at));const get=t=>parts.find(x=>x.type===t).value;return get('year')+'-'+get('month')+'-'+get('day')};
  const period=rows.filter(h=>{const d=localDay(h.at);return d<=end&&day(d)>=first});
- const actual=period.filter(h=>h.entries.some(e=>e.done));
+ const actual=period.filter(h=>h.entries.some(e=>e.done||(h.mode==='cindy'&&e.reps>0)));
  return {sessions:actual.length,seconds:actual.reduce((s,h)=>s+h.seconds,0),done:actual.reduce((s,h)=>s+h.entries.filter(e=>e.done).length,0),skipped:period.reduce((s,h)=>s+h.entries.filter(e=>!e.done).length,0),period};
 }
 

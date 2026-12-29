@@ -174,7 +174,7 @@ function circuitAdvice(state,activity,end,recovery){
  if(a.today.rest||[a.today,a.tomorrow].some(d=>d.entries.some(e=>['Bike','Run'].includes(sport(e.type))&&(e.planned>=1.5||/interval|threshold|long|race/i.test(e.title)))))return 'Protect the rest day or demanding endurance session. Do not progress strength automatically.';
  if(!a.hasStrength)return 'No strength session listed today. Keep Circuit 17 within your planned strength schedule.';
  const sessions=(state.circuitSessions||[]).filter(h=>localDay(h.at)>=C.fromDay(C.day(end)-7)&&localDay(h.at)<end&&h.entries.some(e=>e.done));
- return sessions.length<2?'Start with your usual manageable resistance and one round; build consistent technique and recovery first.':'Review movement-level progression. Increase only one variable, if comfortable and consistent; do not add extra rounds automatically.';
+ return sessions.length<2?'Use a manageable kettlebell and a comfortable pace. Build consistent technique and recovery before chasing more rounds.':'Compare Cindy rounds and reps only at the same weight and movement standard. Progress gradually if technique and recovery are good.';
 }
 // V9: advice only, based on the same imported plan and recorded evidence.
 function adaptiveDay(state,activity,end,recovery){

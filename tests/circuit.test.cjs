@@ -1,8 +1,8 @@
 'use strict';
 const assert=require('node:assert/strict'),test=require('node:test'),C=require('../core.js'),S=require('../circuit.js'),fs=require('node:fs');
-const at=Date.parse('2026-12-26T01:00:00Z'),doIt=(s,a,v=null,t=at)=>S.action(s,a,v,t,C);
+const at=Date.parse('2026-12-26T01:00:00Z'),doIt=(s,a,v=null,t=at)=>a==='start'?S.startLegacy(s,t):S.action(s,a,v,t,C);
 test('17 source exercises, 17 local illustrations and built-in navigation',()=>{
- assert.equal(S.exercises.length,17);assert.equal(new Set(S.exercises.map(e=>e.n)).size,17);
+ assert.equal(S.legacyPlanExercises.length,17);assert.equal(new Set(S.legacyPlanExercises.map(e=>e.n)).size,17);
  for(let i=1;i<=17;i++)assert.ok(fs.statSync('circuit/exercises/'+String(i).padStart(2,'0')+'.webp').size>0);
  assert.match(fs.readFileSync('app.js','utf8'),/data-go="strength"/);
  assert.match(fs.readFileSync('android/app/build.gradle.kts','utf8'),/"circuit\/\*\*"/);
@@ -37,13 +37,13 @@ test('partial finish persists only logged movements; discard does not create ses
 });
 
 test('all 17 new movements use a single kettlebell, cover the full body and have cached illustrations',()=>{
- assert.equal(S.exercises.length,17);
- assert.ok(S.exercises.every(e=>e.gear==='Kettlebell'&&e.type.length===1&&e.type[0]==='Kettlebell'));
- const areas=S.exercises.map(e=>e.area).join(' ');
+ assert.equal(S.legacyPlanExercises.length,17);
+ assert.ok(S.legacyPlanExercises.every(e=>e.gear==='Kettlebell'&&e.type.length===1&&e.type[0]==='Kettlebell'));
+ const areas=S.legacyPlanExercises.map(e=>e.area).join(' ');
  for(const group of ['Quads','Glutes','Hamstrings','Back','Chest','Shoulders','Arms','Triceps','Calves','Core','Grip'])assert.ok(areas.includes(group),group);
  const sw=fs.readFileSync('sw.js','utf8');
- for(const e of S.exercises){assert.ok(fs.statSync(e.img).size>0,e.img);if(e.img.includes('fullbody'))assert.ok(sw.includes(e.img.split('/').pop().replace('.webp','')));}
- assert.match(S.view(C.blank(),C,'2026-12-27'),/One kettlebell/);
+ for(const e of S.legacyPlanExercises){assert.ok(fs.statSync(e.img).size>0,e.img);if(e.img.includes('fullbody'))assert.ok(sw.includes(e.img.split('/').pop().replace('.webp','')));}
+ assert.match(S.view(C.blank(),C,'2026-12-27'),/20-minute AMRAP/);
 });
 test('V5.8 draft continues its saved sequence without rewriting existing entries or counters',()=>{
  let s=doIt(C.blank(),'config',{rounds:1,rest:0,roundRest:0});
@@ -76,4 +76,25 @@ test('legacy paused rest and completed workout history retain their original val
  s=doIt(s,'done');s=doIt(s,'finish');
  const hist=structuredClone(s.circuitSessions);S.validateState(C.validBackup(s));
  assert.deepEqual(s.circuitSessions,hist);
+});
+
+test('Cindy starts a 20-minute AMRAP, counts rounds, saves partial reps and preserves old data',()=>{
+ let s=C.blank();s.weights=[{date:'2026-12-26',kg:90}];s=S.action(s,'start',null,at,C);
+ assert.equal(s.circuitDraft.plan,4);assert.equal(S.cindyRemaining(s.circuitDraft,at),1200);
+ assert.deepEqual(S.exercises.map(e=>[e.n,e.count]),[['Kettlebell push press',5],['Push-ups',10],['Air squats',15]]);
+ for(let i=0;i<12;i++)s=S.action(s,'done',null,at+1000*(i+1),C);
+ assert.equal(s.circuitDraft.round,5);assert.deepEqual(S.cindyScore(s.circuitDraft.logs),{rounds:4,reps:0});
+ s=S.action(s,'load','8 kg',at+13000,C);s=S.action(s,'rep',1,at+14000,C);s=S.action(s,'rep',1,at+15000,C);
+ s=S.validateState(C.validBackup(JSON.parse(JSON.stringify(s))));
+ s=S.action(s,'done',null,at+1200000,C);
+ const h=s.circuitSessions[0];assert.equal(h.mode,'cindy');assert.equal(h.seconds,1200);
+ assert.equal(h.entries.at(-1).resistance,'8 kg');assert.equal(h.entries.at(-1).done,false);
+ assert.deepEqual(S.cindyScore(h.entries),{rounds:4,reps:2});assert.equal(s.circuitDraft,null);assert.equal(s.weights[0].kg,90);
+ assert.doesNotThrow(()=>C.validBackup(s));
+});
+test('Cindy completion never invents reps after timer expiration, and empty drafts are not saved',()=>{
+ let s=S.start(C.blank(),at);s=S.action(s,'finish',null,at+1200000,C);assert.equal(s.circuitDraft,null);assert.equal(s.circuitSessions?.length||0,0);
+ s=S.start(s,at+2000000);s=S.action(s,'done',null,at+2001000,C);
+ assert.equal(s.circuitDraft.index,1);assert.equal(s.circuitDraft.logs[0].reps,5);
+ s=S.action(s,'finish',null,at+2002000,C);assert.deepEqual(S.cindyScore(s.circuitSessions[0].entries),{rounds:0,reps:5});
 });
