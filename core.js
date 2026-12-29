@@ -118,22 +118,22 @@ function racePlan(rows,end){
  const hours=p.reduce((s,w)=>s+w.planned,0),recorded=p.reduce((s,w)=>s+Math.min(w.planned,Number.isFinite(w.hours)&&w.hours>0?w.hours:0),0);
  return {sessions:p.length,matched:p.filter(w=>w.hours>0).length,hours,recorded,ratio:hours>0?recorded/hours:null,assessable:p.length>=3};
 }
-// Circuit 17 export history: duration belongs to each session, not each movement row.
+// Circuit export history: duration belongs to each session, not each movement row.
 const CIRCUIT_HEADERS=['Date','Round','Exercise','Target','Status','Resistance','Session duration (sec)'];
 const circuitTime=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v;
 const circuitInteger=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
 const circuitEntryKey=e=>JSON.stringify([e.round,e.exercise]);
 function validCircuits(rows){
- if(!Array.isArray(rows)||rows.length>20000)throw Error('Invalid Circuit 17 history');
+ if(!Array.isArray(rows)||rows.length>20000)throw Error('Invalid Circuit history');
  const unique=new Set();
  for(const h of rows){
   const cindy=h?.mode==='cindy',roundLimit=cindy?400:3,entryLimit=cindy?1200:51;
   if(!h||!circuitTime(h.at)||unique.has(h.at)||!circuitInteger(h.seconds,0,604800)||
      !(h.planned===null||circuitInteger(h.planned,1,51))||!(h.rounds===null||circuitInteger(h.rounds,1,roundLimit))||(cindy&&(h.planned!==null||h.rounds===null||h.seconds>1200))||
-     !Array.isArray(h.entries)||!h.entries.length||h.entries.length>entryLimit||(h.planned!==null&&h.entries.length>h.planned)||(h.rounds!==null&&h.planned!==null&&h.planned!==h.rounds*17))throw Error('Invalid Circuit 17 session');
+     !Array.isArray(h.entries)||!h.entries.length||h.entries.length>entryLimit||(h.planned!==null&&h.entries.length>h.planned)||(h.rounds!==null&&h.planned!==null&&h.planned!==h.rounds*17))throw Error('Invalid Circuit session');
   unique.add(h.at);const seen=new Set();
   for(const e of h.entries){
-   if(!e||!circuitInteger(e.round,1,roundLimit)||(h.rounds!==null&&e.round>h.rounds)||typeof e.exercise!=='string'||!e.exercise.trim()||e.exercise.length>150||typeof e.target!=='string'||e.target.length>120||typeof e.resistance!=='string'||e.resistance.length>120||typeof e.done!=='boolean'||(e.effort!==undefined&&!['easy','moderate','hard'].includes(e.effort))||(e.reps!==undefined&&e.reps!==null&&!circuitInteger(e.reps,0,999))||(e.repsOther!==undefined&&e.repsOther!==null&&!circuitInteger(e.repsOther,0,999))||seen.has(circuitEntryKey(e)))throw Error('Invalid Circuit 17 exercise log');
+   if(!e||!circuitInteger(e.round,1,roundLimit)||(h.rounds!==null&&e.round>h.rounds)||typeof e.exercise!=='string'||!e.exercise.trim()||e.exercise.length>150||typeof e.target!=='string'||e.target.length>120||typeof e.resistance!=='string'||e.resistance.length>120||typeof e.done!=='boolean'||(e.effort!==undefined&&!['easy','moderate','hard'].includes(e.effort))||(e.reps!==undefined&&e.reps!==null&&!circuitInteger(e.reps,0,999))||(e.repsOther!==undefined&&e.repsOther!==null&&!circuitInteger(e.repsOther,0,999))||seen.has(circuitEntryKey(e)))throw Error('Invalid Circuit exercise log');
    seen.add(circuitEntryKey(e));
   }
  }
@@ -141,17 +141,17 @@ function validCircuits(rows){
 }
 function circuitCsv(txt){
  const {heads,rows}=csv(txt);
- if(!CIRCUIT_HEADERS.every(h=>heads.includes(h)))throw Error('Choose the Circuit 17 workout history CSV');
- if(rows.length>100000)throw Error('Circuit 17 history is too large');
+ if(!CIRCUIT_HEADERS.every(h=>heads.includes(h)))throw Error('Choose the Circuit workout history CSV');
+ if(rows.length>100000)throw Error('Circuit history is too large');
  const sessions=new Map();
  for(const r of rows){
-  if(!r||!circuitTime(r.Date)||!r.Round?.trim()||!r['Session duration (sec)']?.trim()||!['Done','Skipped'].includes(r.Status))throw Error('Invalid Circuit 17 CSV row');
+  if(!r||!circuitTime(r.Date)||!r.Round?.trim()||!r['Session duration (sec)']?.trim()||!['Done','Skipped'].includes(r.Status))throw Error('Invalid Circuit CSV row');
   const at=r.Date,seconds=Number(r['Session duration (sec)']),planned=r['Planned exercises']?.trim()?Number(r['Planned exercises']):null,rounds=r['Planned rounds']?.trim()?Number(r['Planned rounds']):null;
   const h=sessions.get(at)||{at,seconds,planned,rounds,entries:[]};
-  if(h.seconds!==seconds||h.planned!==planned||h.rounds!==rounds)throw Error('Inconsistent Circuit 17 session duration or plan');
+  if(h.seconds!==seconds||h.planned!==planned||h.rounds!==rounds)throw Error('Inconsistent Circuit session duration or plan');
   const e={round:Number(r.Round),exercise:r.Exercise,target:r.Target,resistance:r.Resistance,done:r.Status==='Done'};
   const existing=h.entries.find(x=>circuitEntryKey(x)===circuitEntryKey(e));
-  if(existing){if(JSON.stringify(existing)!==JSON.stringify(e))throw Error('Conflicting Circuit 17 entries');}
+  if(existing){if(JSON.stringify(existing)!==JSON.stringify(e))throw Error('Conflicting Circuit entries');}
   else h.entries.push(e);
   sessions.set(at,h);
  }

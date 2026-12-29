@@ -92,9 +92,9 @@ function todayAdvice(state,activity,end,r){
  else items.push(todayComplete?'Review the recorded activities against today’s TrainingPeaks sessions; matching is by date and discipline.':'Follow today’s imported TrainingPeaks sessions and coach instructions.');
  if(r.kind==='caution')items.push('Recovery changes are flagged. Review the evidence and check with your coach before increasing effort.');
  else if(r.kind==='neutral')items.push('Recovery evidence is limited; missing data is not evidence of readiness.');
- if(hasStrength)items.push('Strength is already in your plan. Use Circuit 17 only if it matches the prescribed session.');
- else if(d.rest||long||r.kind==='caution'||!d.known||!tomorrow.known)items.push('Avoid automatically adding Circuit 17 around rest, long sessions, recovery flags or an incomplete schedule.');
- else items.push('If your coach has included strength elsewhere, review Circuit 17 as an option without adding unscheduled load.');
+ if(hasStrength)items.push('Strength is already in your plan. Use Circuit only if it matches the prescribed session.');
+ else if(d.rest||long||r.kind==='caution'||!d.known||!tomorrow.known)items.push('Avoid automatically adding Circuit around rest, long sessions, recovery flags or an incomplete schedule.');
+ else items.push('If your coach has included strength elsewhere, review Circuit as an option without adding unscheduled load.');
  const hours=sum(endurance,'planned');
  if(hours>0&&endurance.some(e=>e.planned>=1))items.push('Plan fuelling and hydration around your longer scheduled session; use your established strategy and practise race-day nutrition.');
  else if(endurance.length)items.push('Review fuelling and hydration for the planned session, independent of weight goals.');
@@ -172,7 +172,7 @@ function circuitAdvice(state,activity,end,recovery){
  if(r.kind==='caution')return 'Hold progression today. Review recovery before strength; avoid increasing load or rounds.';
  if(!a.today.known||!a.tomorrow.known)return 'Schedule unknown: confirm TrainingPeaks before adding strength.';
  if(a.today.rest||[a.today,a.tomorrow].some(d=>d.entries.some(e=>['Bike','Run'].includes(sport(e.type))&&(e.planned>=1.5||/interval|threshold|long|race/i.test(e.title)))))return 'Protect the rest day or demanding endurance session. Do not progress strength automatically.';
- if(!a.hasStrength)return 'No strength session listed today. Keep Circuit 17 within your planned strength schedule.';
+ if(!a.hasStrength)return 'No strength session listed today. Keep Circuit within your planned strength schedule.';
  const sessions=(state.circuitSessions||[]).filter(h=>localDay(h.at)>=C.fromDay(C.day(end)-7)&&localDay(h.at)<end&&h.entries.some(e=>e.done));
  return sessions.length<2?'Use a manageable kettlebell and a comfortable pace. Build consistent technique and recovery before chasing more rounds.':'Compare Cindy rounds and reps only at the same weight and movement standard. Progress gradually if technique and recovery are good.';
 }

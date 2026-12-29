@@ -14,7 +14,7 @@ function boot(seed){
 }
 test('empty Home and every detail destination renders without writes',()=>{
  const b=boot(null);assert.match(b.main.innerHTML,/Insufficient data/);
- for(const [p,expected] of Object.entries({training:'Training',performance:'Performance',garmin:'Garmin',nutrition:'Nutrition',body:'<h2>Body</h2>',data:'<h2>More</h2>',race:'Race estimate',strength:'Circuit 17 · Strength training',trends:'Training &amp; weight trends'})){
+ for(const [p,expected] of Object.entries({training:'Training',performance:'Performance',garmin:'Garmin',nutrition:'Nutrition',body:'<h2>Body</h2>',data:'<h2>More</h2>',race:'Race estimate',strength:'<h2>Circuit</h2>',trends:'Training &amp; weight trends'})){
   b.go(p);assert.ok(b.main.innerHTML.includes(expected),p);
  }
  assert.equal(b.writes(),0);b.go('data');for(const id of ['syncMonitor','localBackupNow','workouts','restore','backup','circuitImport'])assert.match(b.main.innerHTML,RegExp('id="'+id+'"'));
@@ -73,8 +73,8 @@ test('V5.5 home and combined training view read the same saved circuit session',
  const C=require('../core.js'),b=C.blank(),at=new Date().toISOString();
  b.circuitSessions=[{at,seconds:600,planned:17,rounds:1,entries:[{round:1,exercise:'Bicep curls',target:'10 reps',resistance:'8 kg',done:true,reps:10,repsOther:null}]}];
  const app=boot(JSON.stringify(b));
- assert.match(app.main.innerHTML,/1 session · last 7 days/);app.go('insights');assert.match(app.main.innerHTML,/C17 ×1/);
- app.go('trainingHistory');assert.match(app.main.innerHTML,/Circuit 17 · Strength/);assert.match(app.main.innerHTML,/0\.17 elapsed/);assert.match(app.main.innerHTML,/separate log/);
+ assert.match(app.main.innerHTML,/1 session · last 7 days/);app.go('insights');assert.match(app.main.innerHTML,/C ×1/);
+ app.go('trainingHistory');assert.match(app.main.innerHTML,/Circuit · Strength/);assert.match(app.main.innerHTML,/0\.17 elapsed/);assert.match(app.main.innerHTML,/separate log/);
  app.go('strength');assert.match(app.main.innerHTML,/Start workout/);assert.match(app.main.innerHTML,/1 <small>sessions/);
  assert.equal(app.writes(),0);
 });

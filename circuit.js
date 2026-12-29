@@ -52,7 +52,7 @@ const cindyRemaining=(d,ms=Date.now())=>Math.max(0,Math.ceil((d.start+CINDY_SECO
 const cindyScore=entries=>{let rounds=0,reps=0;for(const e of entries){if(e.done&&e.exercise==="Air squats"){rounds++;reps=0}else reps+=e.reps||0}return {rounds,reps}};
 const scoreText=h=>{const a=cindyScore(h.entries);return a.rounds+" rounds + "+a.reps+" reps"};
 function validCindy(d){
- return d&&d.plan===4&&int(d.start,0,8640000000000000)&&d.phase==='exercise'&&int(d.round,1,CINDY_MAX_ROUNDS)&&int(d.index,0,2)&&Array.isArray(d.logs)&&d.logs.length===(d.round-1)*3+d.index&&int(d.reps,0,cindyExercises[d.index].count)&&d.repsOther===0&&d.side==='left'&&typeof d.load==='string'&&d.load.length<=120&&(d.effort==null||['easy','moderate','hard'].includes(d.effort))&&d.logs.every((l,i)=>{const e=cindyExercises[i%3];return l&&l.round===Math.floor(i/3)+1&&l.exercise===e.n&&l.target===e.target&&l.done===true&&l.reps===e.count&&l.repsOther===null&&typeof l.resistance==='string'&&l.resistance.length<=120&&(l.effort===undefined||['easy','moderate','hard'].includes(l.effort))});
+ return d&&d.plan===4&&(d.simple===undefined||d.simple===true)&&(!d.simple||(d.reps===0&&d.load===''&&d.effort==null))&&int(d.start,0,8640000000000000)&&d.phase==='exercise'&&int(d.round,1,CINDY_MAX_ROUNDS)&&int(d.index,0,2)&&Array.isArray(d.logs)&&d.logs.length===(d.round-1)*3+d.index&&int(d.reps,0,cindyExercises[d.index].count)&&d.repsOther===0&&d.side==='left'&&typeof d.load==='string'&&d.load.length<=120&&(d.effort==null||['easy','moderate','hard'].includes(d.effort))&&d.logs.every((l,i)=>{const e=cindyExercises[i%3];return l&&l.round===Math.floor(i/3)+1&&l.exercise===e.n&&l.target===e.target&&l.done===true&&l.reps===e.count&&l.repsOther===null&&typeof l.resistance==='string'&&l.resistance.length<=120&&(l.effort===undefined||['easy','moderate','hard'].includes(l.effort))});
 }
 const legacyNames={"0": "Bicep curls", "1": "Resistance band reverse flyes", "4": "Banded glute kickbacks", "5": "Banded hip abductions", "6": "Single-arm banded chest flyes", "7": "Pallof press with circular motions", "8": "Single-arm banded row", "9": "Rotational banded punches"};
 const MAX_SECS=604800, defaults={rounds:1,rest:30,roundRest:60};
@@ -74,9 +74,9 @@ function validDraft(d){
  return d.logs.every((l,i)=>l&&l.round===Math.floor(i/17)+1&&(l.exercise===moves[i%17].n||(d.plan!==3&&legacyNames[i%17]!==undefined&&l.exercise===legacyNames[i%17]))&&l.target===moves[i%17].target&&typeof l.done==='boolean'&&typeof l.resistance==='string'&&l.resistance.length<=120&&(l.effort===undefined||['easy','moderate','hard'].includes(l.effort))&&int(l.reps,0,999)&&(l.repsOther===null||int(l.repsOther,0,999)));
 }
 function validateState(s){
- if(s.circuitConfig!==undefined&&!validConfig(s.circuitConfig))throw Error('Invalid Circuit 17 settings');
+ if(s.circuitConfig!==undefined&&!validConfig(s.circuitConfig))throw Error('Invalid Circuit settings');
  if(s.circuitDraft!=null){
-  if(!validDraft(s.circuitDraft))throw Error('Invalid Circuit 17 workout draft');
+  if(!validDraft(s.circuitDraft))throw Error('Invalid Circuit workout draft');
   const d=s.circuitDraft;
   if(d.plan!==2&&d.plan!==3&&d.plan!==4){
    // Preserve recorded movements. Unrecorded counters for a changed movement
@@ -94,11 +94,11 @@ function startLegacy(s,ms=Date.now(),quick=false){
 }
 function start(s,ms=Date.now()){
  if(s.circuitDraft)throw Error('Resume or finish the existing workout first');
- return {...s,circuitDraft:{plan:4,start:ms,round:1,index:0,phase:'exercise',logs:[],reps:0,repsOther:0,side:'left',load:'',effort:null}};
+ return {...s,circuitDraft:{plan:4,simple:true,start:ms,round:1,index:0,phase:'exercise',logs:[],reps:0,repsOther:0,side:'left',load:'',effort:null}};
 }
 function finishCindy(s,d,ms,Core){
  const logs=[...d.logs], e=cindyExercises[d.index];
- if(d.reps>0)logs.push({...entryFor(d,d.reps===e.count),repsOther:null});
+ if(!d.simple&&d.reps>0)logs.push({...entryFor(d,d.reps===e.count),repsOther:null});
  if(!logs.length)return {...s,circuitDraft:null};
  const h={at:nowIso(d.start),seconds:Math.min(CINDY_SECONDS,elapsed(d,ms)),mode:'cindy',planned:null,rounds:logs.at(-1).round,entries:logs};
  return {...s,circuitSessions:Core.mergeCircuits(s.circuitSessions||[],[h]).out,circuitDraft:null};
@@ -115,7 +115,8 @@ function cindyAction(s,d,a,arg,ms,Core){
   }
   const index=(d.index+1)%3;
   d={...d,index,round:d.round+(index===0?1:0),reps:0,load:'',effort:null};
- }else if(a==='rep')d.reps=Math.max(0,Math.min(e.count,d.reps+(arg===-1?-1:1)));
+ }else if(d.simple)throw Error('Tap the workout to complete the prescribed exercise');
+ else if(a==='rep')d.reps=Math.max(0,Math.min(e.count,d.reps+(arg===-1?-1:1)));
  else if(a==='load')d.load=String(arg??'').slice(0,120);
  else if(a==='effort'&&['easy','moderate','hard'].includes(arg))d.effort=arg;
  else throw Error('Unknown Cindy workout action');
@@ -216,19 +217,27 @@ function prepPanel(kind){
  const warm=kind==='warmup',seconds=warm?180:120;
  return '<details class="card c17-prep"><summary>'+(warm?'Warm-up · 3 minutes':'Cool-down · 2 minutes')+'</summary><p class="note">'+(warm?'Easy marching, controlled hip hinges and shoulder movements. Rehearse the first exercises with no weight or a very light bell.':'Walk gently and move through a comfortable range. Let breathing settle; stop if dizzy or uncomfortable.')+'</p><div class="c17-actions">'+btn('Start '+(warm?'warm-up':'cool-down'),'prep-start','subtle',seconds)+btn('Stop timer','prep-stop')+'</div><p class="note" id="c17PrepTimer" role="timer">Ready</p></details>';
 }
+function cindyTap(d){
+ const active=!!d,e=cindyExercises[active?d.index:0];
+ return '<button type="button" class="c17-tap" data-c17="'+(active?'done':'start')+'">'+
+ '<span class="c17-tap-kicker">'+(active?'Round '+d.round+' · Exercise '+(d.index+1)+' of 3':'20-minute AMRAP')+'</span>'+
+ '<span class="c17-tap-time" '+(active?'id="c17CindyTimer" role="timer"':'')+'>'+timer(active?cindyRemaining(d):CINDY_SECONDS)+'</span>'+
+ '<span class="c17-tap-exercise">'+esc(e.n)+'</span><span class="c17-tap-target">'+esc(e.target)+'</span>'+
+ '<span class="c17-tap-action">'+(active?'Complete &amp; next':'Start workout')+'</span>'+
+ '<span class="c17-tap-hint">'+(active?'Tap once after all prescribed reps':'Tap to start workout')+'</span></button>';
+}
 function cindyHome(s,Core,today){
  const d=s.circuitDraft,a=Core.circuitSummary(s.circuitSessions||[],today,7),history=(s.circuitSessions||[]).filter(h=>h.mode==='cindy').sort((a,b)=>b.at.localeCompare(a.at));
- return '<section class="hero c17-hero"><div><span class="eyebrow">CIRCUIT 17 · MODIFIED CINDY</span><h2>20-minute AMRAP</h2><p>Repeat the three movements in order. Rest whenever needed; technique comes first.</p>'+btn(d?'Resume workout':'Start workout',d?'resume':'start','c17-start')+'</div><div class="count"><strong>20:00</strong><small>time limit</small></div></section>'+
- (!d?prepPanel('warmup'):'')+'<div class="c17-mini-grid"><div class="card"><span class="label">Last 7 days</span><div class="value">'+a.sessions+' <small>sessions</small></div></div><div class="card"><span class="label">Latest Cindy score</span><div class="value">'+(history.length?esc(scoreText(history[0])):'—')+'</div></div></div>'+
- (d?'<section class="card"><h3>Workout in progress</h3><p>'+(d.plan===4?esc(scoreText({entries:d.logs})):'Finish your previous saved circuit before starting Cindy.')+'</p></section>':'')+
- '<section class="card"><h3>Each round</h3>'+cindyExercises.map((e,i)=>'<button class="c17-exercise-row" type="button" data-c17="detail" data-arg="'+i+'"><span><strong>'+esc(e.n)+'</strong><small>'+esc(e.gear)+'</small></span><strong>'+esc(e.target)+'</strong></button>').join('')+'<p class="note">Five push presses total with one kettlebell held in both hands. This replaces pulling with pressing; it is not a like-for-like upper-back exercise.</p></section>';
+ return (d?'<section class="card"><p>Finish your previous saved circuit before starting the new one.</p>'+btn('Resume workout','resume','c17-start')+'</section>':cindyTap(null))+'<section class="card c17-round-preview"><h3>Each round</h3>'+
+ cindyExercises.map(e=>'<div class="c17-round-row"><strong>'+esc(e.n)+'</strong><span>'+esc(e.target)+'</span></div>').join('')+
+ '<p class="note">Keep a controlled pace and rest whenever needed. The timer keeps running.</p></section>'+
+ '<div class="c17-mini-grid"><section class="card"><span class="label">Last 7 days</span><div class="value">'+a.sessions+' <small>sessions</small></div></section>'+(history.length?'<section class="card"><span class="label">Last workout</span><div class="value">'+esc(scoreText(history[0]))+'</div></section>':'')+'</div>';
 }
 function cindyWorkout(s){
- const d=s.circuitDraft,e=cindyExercises[d.index],next=cindyExercises[(d.index+1)%3],prev=e.gear==='Kettlebell'?lastLoad(s,e.n):'';
- return '<section class="card c17-progress"><div class="row"><strong>Round '+d.round+' · Exercise '+(d.index+1)+' / 3</strong><span id="c17Elapsed">'+timer(elapsed(d))+'</span></div><div id="c17CindyTimer" class="c17-timer" role="timer">'+timer(cindyRemaining(d))+'</div><p class="note">Time remaining · '+esc(scoreText({entries:d.logs}))+'</p></section>'+
- '<section class="card c17-current"><span class="eyebrow">Now training</span><h2>'+esc(e.n)+'</h2><p class="note">'+esc(e.gear)+' · '+esc(e.area)+'</p><div class="c17-rep"><div><span class="label">Target</span><strong>'+esc(e.target)+'</strong></div><div><span class="label">Rep counter</span><div class="c17-counter">'+btn('−','rep','subtle',-1)+'<strong>'+d.reps+'</strong>'+btn('+','rep','subtle',1)+'</div></div></div>'+
- (e.gear==='Kettlebell'?'<label>Kettlebell weight (optional)<input id="c17Load" maxlength="120" value="'+esc(d.load)+'" placeholder="'+esc(prev?'Last used: '+prev:'e.g. 8 kg')+'"></label>'+(prev&&!d.load?btn('Use last weight','use-load','subtle',prev):''):'')+
- '<div class="c17-effort"><span class="label">Set effort (optional)</span><div class="c17-actions">'+['easy','moderate','hard'].map(v=>btn(v[0].toUpperCase()+v.slice(1),'effort',d.effort===v?'c17-active':'subtle',v)).join('')+'</div></div><div class="c17-actions">'+btn('Complete '+e.count+' reps','done','c17-start')+'</div><details><summary>Technique cues</summary>'+guide(e)+'</details></section><section class="card"><span class="label">Up next</span><strong> '+esc(next.n)+'</strong></section><div class="c17-actions">'+btn('Return to Circuit home','screen','subtle','home')+btn('End & save workout','end','subtle')+btn('Discard workout','discard-confirm','subtle')+'</div>';
+ const d=s.circuitDraft,next=cindyExercises[(d.index+1)%3],score=cindyScore(d.logs);
+ return cindyTap(d)+'<section class="card c17-simple-stats"><div><span class="label">Rounds complete</span><strong>'+score.rounds+'</strong></div><div><span class="label">Exercises complete</span><strong>'+d.logs.length+'</strong></div></section>'+
+ '<section class="card c17-simple-next"><span class="label">Up next</span><strong>'+esc(next.n)+' · '+esc(next.target)+'</strong></section>'+
+ '<div class="c17-early-end">'+btn('End early','end','subtle')+'</div>';
 }
 function home(s,Core,today){
  return cindyHome(s,Core,today);
@@ -246,6 +255,7 @@ function workout(s){
  '<div class="c17-effort"><span class="label">How did this set feel? (optional)</span><div class="c17-actions">'+['easy','moderate','hard'].map(v=>btn(v[0].toUpperCase()+v.slice(1),'effort',d.effort===v?'c17-active':'subtle',v)).join('')+'</div></div>'+progressPanel(s,e)+'<div class="c17-actions">'+btn('Skip exercise','skip')+btn('Exercise complete','done','c17-start')+'</div><details><summary>Technique cues</summary>'+guide(e)+'</details></section>'+(pos<total(d)-1?'<section class="card"><span class="label">Up next</span><strong> '+esc(next.n)+'</strong></section>':'')+bottom;
 }
 function view(s,Core,today){
+ if(s.circuitDraft?.plan===4)screen='workout';
  if(screen==='workout'&&!s.circuitDraft)screen='home';
  let content;
  if(screen==='library')content='<section class="card">'+list(s)+'</section>';
@@ -254,7 +264,9 @@ function view(s,Core,today){
  else if(screen==='workout')content=workout(s);
  else if(screen==='complete'&&lastSaved){content='<section class="card c17-complete"><h2>Workout saved</h2><div class="goal-primary">'+(lastSaved.mode==='cindy'?esc(scoreText(lastSaved)):lastSaved.entries.filter(e=>e.done).length+' movements done')+'</div><p>'+duration(lastSaved.seconds)+' · saved directly to Fitness Dashboard.</p><div class="c17-actions">'+btn('Workout overview','screen','c17-start','home')+btn('View history','screen','subtle','history')+'</div></section>'+prepPanel('cooldown')}
  else content=home(s,Core,today);
- return '<div id="c17Root" class="c17-root"><h2>Circuit 17 · Strength training</h2><div class="c17-tabs">'+[['Workout','home'],['Exercises','library'],['History','history']].map(([l,p])=>btn(l,'screen',p===screen||(p==='home'&&['workout','complete'].includes(screen))||(p==='library'&&screen==='detail')?'c17-active':'subtle',p)).join('')+'</div>'+(typeof speechSynthesis!=='undefined'&&typeof SpeechSynthesisUtterance!=='undefined'?btn(voice?'Voice cues: on':'Voice cues: off','voice','subtle'):'')+content+'</div>';
+ const running=s.circuitDraft?.plan===4;
+ const tabs='<div class="c17-tabs">'+[['Workout','home'],['Exercises','library'],['History','history']].map(([l,p])=>btn(l,'screen',p===screen||(p==='home'&&['workout','complete'].includes(screen))||(p==='library'&&screen==='detail')?'c17-active':'subtle',p)).join('')+'</div>'+(typeof speechSynthesis!=='undefined'&&typeof SpeechSynthesisUtterance!=='undefined'?btn(voice?'Voice cues: on':'Voice cues: off','voice','subtle'):'');
+ return '<div id="c17Root" class="c17-root"><h2>Circuit</h2>'+(running?content:screen==='home'?content+tabs:tabs+content)+'</div>';
 }
 function bind(host){
  const root=host.main;let wake=null,prepDeadline=0,lastSpoken='';
@@ -268,7 +280,7 @@ function bind(host){
   const s=host.state();if(host.blocked()){host.toast('Restore a valid backup first');return false}
   try{const next=action(s,a,arg,Date.now(),host.Core);validateState(next);
    if(!host.save(next,false))return false;
-   if(s.circuitDraft&&!next.circuitDraft&&a!=='discard'){lastSaved=(next.circuitSessions||[]).find(h=>h.at===nowIso(s.circuitDraft.start));screen=lastSaved?'complete':'home';host.toast(lastSaved?'Circuit saved to Fitness Dashboard':'No reps recorded')}
+   if(s.circuitDraft&&!next.circuitDraft&&a!=='discard'){lastSaved=(next.circuitSessions||[]).find(h=>h.at===nowIso(s.circuitDraft.start));screen=lastSaved?'complete':'home';host.toast(lastSaved?'Circuit saved to Fitness Dashboard':'No exercises completed')}
    return true;
   }catch(e){host.toast(e.message);return false}
  }
