@@ -38,7 +38,7 @@ function validPlanDays(rows){
 }
 // Optional V7.1 settings live inside the existing v1 backup and do not rewrite logs.
 const defaultSmartProfile=()=>({enabled:true,age:null,height:null,sex:null,activity:"mostly-sitting",weight:null});
-const defaultNutritionCoach=()=>({weightGoal:82,bodyFatGoal:null,lossRate:.4,adaptive:true,fuelPriority:true,weekly:true,approved:false,smartProfile:defaultSmartProfile(),profiles:Array.from({length:4},()=>({kcal:null,protein:null,carbs:null,fat:null}))});
+const defaultNutritionCoach=()=>({weightGoal:82,bodyFatGoal:12,lossRate:.4,adaptive:true,fuelPriority:true,weekly:true,approved:false,smartProfile:defaultSmartProfile(),profiles:Array.from({length:4},()=>({kcal:null,protein:null,carbs:null,fat:null}))});
 function validNutritionCoach(v){
  if(!v||typeof v!=='object'||Array.isArray(v))throw Error('Invalid nutrition coach settings');
  const inRange=(x,lo,hi)=>x===null||typeof x==='number'&&Number.isFinite(x)&&x>=lo&&x<=hi;
@@ -180,5 +180,6 @@ function circuitSummary(rows,end,days){
 
 const api={defaultSmartProfile,defaultNutritionCoach,validNutritionCoach,validPlanDays,circuitCsv,mergeCircuits,validCircuits,circuitSummary,raceEstimate,racePlan,raceGoals,validateRaceGoals,WORKOUT_NUM,WORKOUT_TEXT,NUTRIENTS,removeRetiredScans,average,sportDetails,zones,rollingWeights,iso,num,csv,workouts,blank,mergeWorkouts,validBackup,day,fromDay,week,performance,performanceWeeks,parsePace,formatPace,latestBenchmark,saveBenchmark,BENCH_KEYS,LIMITS};if(typeof module!=='undefined')module.exports=api;else root.Core=api
 })(globalThis);
+
 
 
