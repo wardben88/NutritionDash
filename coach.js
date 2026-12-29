@@ -3,6 +3,7 @@
 (function(root){
 'use strict';
 const C=typeof module==='object'&&module.exports?require('./core.js'):root.Core;
+const P=typeof module==='object'&&module.exports?require('./progress.js'):root.Progress;
 const sum=(a,k)=>a.reduce((s,x)=>s+(x[k]>0?x[k]:0),0);
 const dayRange=(start,end)=>Array.from({length:C.day(end)-C.day(start)+1},(_,i)=>C.fromDay(C.day(start)+i));
 const finite=v=>typeof v==='number'&&Number.isFinite(v);
@@ -87,7 +88,7 @@ function readiness(state,activity,end,recovery){
 function todayAdvice(state,activity,end,r){
  const days=calendar(state,activity,end,C.fromDay(C.day(end)+2),end),d=days[0],tomorrow=days[1];
  const items=[],hasStrength=d.entries.some(e=>sport(e.type)==='Strength'),endurance=d.entries.filter(e=>['Swim','Bike','Run'].includes(sport(e.type))),long=endurance.some(e=>e.planned>=1.5)||tomorrow.entries.some(e=>['Bike','Run'].includes(sport(e.type))&&e.planned>=2);
- const todayComplete=d.completed.length>0;
+ const todayComplete=d.completed.length>0||d.strength.length>0;
  if(!d.known)items.push('No plan entries for today are available. Check TrainingPeaks before deciding what to train.');
  else if(d.rest)items.push('Your imported plan lists a rest day. Keep it as scheduled; do not fill it with extra training automatically.');
  else if(!d.entries.length)items.push('No sessions were listed for today in the imported range. Check TrainingPeaks if the schedule has changed.');
@@ -132,12 +133,12 @@ function combinedRecovery(state,end,recovery){
 }
 function dailyCoach(state,activity,end,recovery){
  const r=combinedRecovery(state,end,recovery),advice=todayAdvice(state,activity,end,r);
- const d=advice.today,missed=calendar(state,activity,C.fromDay(C.day(end)-7),C.fromDay(C.day(end)-1),end).filter(x=>x.groups.some(g=>g.goal>0&&!g.hours)).length;
+ const d=advice.today,missed=calendar(state,activity,C.fromDay(C.day(end)-7),C.fromDay(C.day(end)-1),end).filter(x=>x.groups.some(g=>g.goal>0&&!g.creditHours)).length;
  const priorities=[];
  if(r.kind==='caution')priorities.push('Review recovery before hard training. Consider an easier session or rest if you feel unwell; do not add load.');
  if(!d.known)priorities.push('Import or refresh your TrainingPeaks plan before deciding on today’s session.');
  else if(d.rest)priorities.push('Protect today’s planned rest.');
- else if(d.entries.length)priorities.push(d.completed.length?'Review completed activities against today’s plan.':'Follow today’s imported plan; review the session instructions.');
+ else if(d.entries.length)priorities.push((d.completed.length||d.strength.length)?'Review completed activities against today’s plan.':'Follow today’s imported plan; review the session instructions.');
  else priorities.push('No session listed. Verify the calendar rather than adding a workout.');
  if(missed)priorities.push(missed+' recent planned day(s) lack matching recorded duration. Check the import; do not make up missed volume automatically.');
  if(advice.hours>0)priorities.push('Prepare fuel for the scheduled session and eat for recovery.');
@@ -184,7 +185,7 @@ function adaptiveDay(state,activity,end,recovery){
  const available=(state.availability||[]).find(x=>x.date===end);
  const plannedMinutes=Math.round((d.hours||0)*60);
  const conflict=available&&d.known&&plannedMinutes>available.minutes;
- const pending=d.groups.filter(g=>g.goal>0&&(!g.hours||g.hours<g.goal));
+ const pending=d.groups.filter(g=>g.goal>0&&(!g.creditHours||g.creditHours+1e-8<g.goal));
  const flags=a.recovery.signals.filter(s=>s.flag);
  const recentChecks=(state.checkIns||[]).filter(x=>x.date<=end&&C.day(end)-C.day(x.date)<7);
  const difficult=recentChecks.filter(x=>x.fatigue==='high'||x.sleep==='poor'||x.soreness==='high'||x.stress==='high').length;
@@ -231,7 +232,93 @@ function coachIntent(q){
  return null;
 }
 
-const api={adaptiveDay,forecast,practiceReview,raceWeek,scheduling,coachIntent,checkIn,combinedRecovery,dailyCoach,fuelTotals,readinessByDiscipline,zoneReview,circuitAdvice,historyRows,parsePlan,mergePlan,planFor,calendar,compliance,creditRows,readiness,todayAdvice,coverage,raceRange,sport};
+// V11 shared, read-only assessment. No fabricated scores or plan edits.
+const status=(kind,label,reason)=>({kind,label,reason});
+function weightTrajectory(w,end,event){
+ const remaining=C.day(event)-C.day(end),reliable=w.change!=null&&w.recent!=null&&remaining>0;
+ const out={...w,remaining,event,projected:null,trendStatus:w.label,projectionDays:null};
+ if(remaining<=0)return {...out,...status('neutral','Event date reached','Review your goals and event date; no forward estimate is shown.')};
+ if(!reliable)return {...out,...status('neutral','Insufficient data',w.reason)};
+ if(w.kind==='caution'&&(w.change<-(w.rate+.25)||w.recent<w.goal-.5))return {...out,...status('caution','Review recovery & fuel',w.reason)};
+ if(Math.abs(w.recent-w.goal)<=.5)return {...out,...status('good','Near stated goal','Your recent average is close to the stated goal; prioritise maintenance, recovery and training fuel.')};
+ // Limit extrapolation to 8 weeks; do not suggest a faster pace to hit a deadline.
+ const horizon=Math.min(remaining,56),projected=w.recent+w.change*horizon/7;
+ if(!finite(projected)||projected<=0)return {...out,...status('neutral','Projection unavailable','There is not enough reliable evidence for a projection.')};
+ out.projected=projected;out.projectionDays=horizon;
+ if(remaining>56){
+  if(w.goal<w.recent-.5&&(w.change>=0||w.recent+w.change*remaining/7>w.goal+.5))return {...out,...status('caution','Goal date uncertain','The observed trend may not reach the stated goal by the event. Do not accelerate weight loss; protect training fuel and recovery.')};
+  return {...out,...status('neutral','Long-range uncertain','The event is beyond the 8-week projection window. Review the observed trend and reassess as the event approaches.')};
+ }
+ if(projected>w.goal+.5)return {...out,...status('caution','Goal date uncertain','The observed trend does not currently reach the stated goal by the event. Do not accelerate weight loss; protect recovery and fuelling.')};
+ if(projected<w.goal-.5)return {...out,projected:null,projectionDays:null,...status('caution','Review maintenance','The observed trend may pass the stated goal; review adequate fuelling and maintenance rather than pursuing further loss.')};
+ return {...out,...status('good','Aligned with goal date','The short-range trend is broadly aligned with the stated goal date. This is an estimate, not a target to chase.')};
+}
+function groupStatus(g){
+ if(!(g.goal>0))return status('neutral','Duration unknown','No assessable planned duration.');
+ if(!(g.creditHours>0))return status('neutral','Not recorded','No matching recorded duration; check sync before treating as missed.');
+ if(g.creditHours+1e-8<g.goal)return status('caution','Partially recorded','Recorded duration is below planned duration; check the record and instructions.');
+ return status('good','Duration matched','Recorded duration meets the plan; not exact workout or intensity matching.');
+}
+function weeklyPerformance(state,activity,end){
+ const report=P.extendedReview({...state,workouts:creditRows(state,activity,end)},activity,end);
+ for(const period of [report.current,report.prior]){
+  const c=compliance(state,activity,period.start,period.end,end);
+  const groups=c.days.flatMap(d=>d.groups.filter(g=>g.goal>0));
+  const unknown=c.days.some(d=>d.entries.some(e=>sport(e.type)!=='Day Off'&&!(e.planned>0)));
+  const complete=c.known===7&&!unknown&&groups.length>=3&&groups.some(g=>g.creditHours>0);
+  period.known=c.known;period.unmatched=groups.filter(g=>!g.creditHours).length;
+  period.recordedRatio=c.ratio;period.adherence=complete?c.ratio:null;
+  period.coverageLabel=complete?'7/7 plan days known; duration credit only':c.known+'/7 plan days known; incomplete comparison';
+ }
+ report.change.adherence=report.current.adherence!=null&&report.prior.adherence!=null?report.current.adherence-report.prior.adherence:null;
+ return report;
+}
+function performance(state,activity,end,event,race,recovery,nutrition){
+ const start=C.fromDay(C.day(end)-28),until=C.fromDay(C.day(end)-1),coverage=compliance(state,activity,start,until,end);
+ const t=P.training(creditRows(state,activity,end),activity,end,{known:coverage.known,unknownDuration:coverage.days.some(d=>d.entries.some(e=>sport(e.type)!=='Day Off'&&!(e.planned>0)))});
+ const settings=state.nutritionCoach||C.defaultNutritionCoach(),raw=P.weight(P.weightRecords(state),end,settings.weightGoal??P.WEIGHT_GOAL,settings.lossRate),w=weightTrajectory(raw,end,event);
+ const a=adaptiveDay(state,activity,end,recovery),r=a.recovery,ev=P.raceEvidence(race,end),details=readinessByDiscipline(state,activity,end,race);
+ const legs=details.legs.map(l=>{
+  const p=t.disciplines.find(d=>d.sport===l.sport);
+  let assessment=!p||p.plan.sessions<2||coverage.known<14||!p.plan.matched||!t.fresh?status('neutral','Limited evidence','Need more known plan days and recorded '+l.sport.toLowerCase()+' sessions.'):p.kind==='good'?status('good','Plan aligned',p.reason):status('caution','Review '+l.sport.toLowerCase(),p.reason);
+  if(coverage.days.some(d=>d.entries.some(e=>sport(e.type)===l.sport&&!(e.planned>0))))assessment=status('neutral','Durations missing','Some '+l.sport.toLowerCase()+' plan entries lack duration; check TrainingPeaks.');
+  return {...l,...assessment,planRatio:p?.plan.ratio??null,planSessions:p?.plan.sessions??0};
+ });
+ const weakest=legs.filter(l=>l.kind==='caution').sort((x,y)=>x.planRatio-y.planRatio)[0]||legs.find(l=>l.kind==='neutral');
+ const phase=raceWeek(end,event),practice=practiceReview(state,end);
+ if(phase.remaining>7)phase.phase=phase.remaining>84?'Early preparation':phase.remaining>56?'Plan review':phase.remaining>28?'Race practice':phase.remaining>14?'Equipment & logistics':'Final preparation';
+ let preparation;
+ if(r.kind==='caution')preparation=status('caution','Recovery needs attention',r.reason);
+ else if(phase.remaining<0)preparation=status('neutral','Event passed','Review your next event date and recovery.');
+ else if(t.kind==='off'||t.kind==='caution')preparation=status('caution','Plan needs review',t.reason);
+ else if(t.kind!=='good'||r.kind==='neutral'||ev.kind==='neutral')preparation=status('neutral','Insufficient data',t.kind!=='good'?t.reason:r.kind==='neutral'?r.reason:'Race evidence is incomplete. Review source sessions.');
+ else if(ev.kind==='caution')preparation=status('neutral','Limited race evidence',ev.label+'. Plan duration alone does not establish race readiness.');
+ else preparation=status('good','Preparation aligned','Recorded plan credit and recovery evidence are aligned; race estimates are not a guarantee.');
+ const diary=nutrition?.diary,manual=!nutrition?.s?.adaptive,targets=manual?state.targets:nutrition?.targets;
+ const below=diary?.complete&&['kcal','carbs','protein'].some(k=>finite(diary[k])&&targets?.[k]>0&&diary[k]<targets[k]);
+ const guideBelow=diary?.complete&&[['kcal',nutrition?.smart?.energy],['carbs',nutrition?.ref?.carbs],['protein',nutrition?.ref?.protein]].some(([k,g])=>g&&finite(diary[k])&&diary[k]<g[0]);
+ const comparable=!!(targets&&['kcal','carbs','protein'].some(k=>targets[k]>0)||nutrition?.smart||nutrition?.ref);
+ const diaryFields=!!diary&&['kcal','carbs','protein'].every(k=>finite(diary[k]));
+ const fuel=r.kind==='caution'||nutrition?.review?.protect||below||guideBelow?status('caution','Review fuelling','Recovery, recorded intake or weekly trends warrant a fuelling review. Not a calorie limit.'):!diary?status('neutral','No food log','Log food in MyNetDiary and sync.'):!diary.complete?status('neutral','Logging in progress','Partial intake does not establish under- or over-fuelling.'):!diaryFields?status('neutral','Diary values missing','Confirmed diary lacks some energy or macro values. Review the imported log.'):!nutrition?.known||!comparable?status('neutral','Guide pending','Diary complete; confirm plan and profile to compare with guidance.'):status('good','Diary reviewed','No low-intake cue from available comparisons; this does not establish adequate energy availability.');
+ const priorities=[],add=(title,reason,target)=>priorities.push({title,reason,target});
+ if(r.kind==='caution')add('Review recovery first',r.reason,'garmin');
+ if(a.conflict)add('Review schedule',a.reasons[0],'schedule');
+ if(!a.today.known||!a.today.entries.length)add('Confirm today’s TrainingPeaks plan','No confirmed session details. Avoid adding unscheduled training.','plan');
+ else if(a.today.rest)add('Protect your planned rest','Keep recovery and regular meals a priority.','plan');
+ else {
+  const pending=a.today.groups.filter(g=>g.goal>0&&groupStatus(g).kind!=='good');
+  const unknown=a.today.entries.some(e=>sport(e.type)!=='Day Off'&&!(e.planned>0));
+  if(unknown)add('Review session instructions','Some planned durations are unavailable. Follow the existing plan.','plan');
+  else if(pending.length)add('Focus on '+pending.map(g=>g.type.toLowerCase()).join(' + '),'Review the scheduled sessions and recorded activities; duration is not exact workout matching.','training');
+  else add('Review today’s completed activities','Recorded planned durations are matched. Do not add extra volume automatically.','training');
+ }
+ if(fuel.kind==='caution'||priorities.length<3)add('Fuel training and recovery',fuel.reason,'nutrition');
+ if(r.kind==='neutral'&&priorities.length<3)add('Check recovery data',r.reason,'garmin');
+ if(a.missed&&priorities.length<3)add('Review recent unrecorded sessions',a.missed+' day(s) lack matching duration. Check sync, not catch-up volume.','training');
+ const weekly=r.kind==='caution'?{title:'Recovery and consistency',reason:r.reason,target:'garmin'}:weakest?{title:weakest.kind==='caution'?weakest.sport+' plan review':'Improve '+weakest.sport.toLowerCase()+' evidence',reason:weakest.reason,target:'training'}:phase.active?{title:'Race-week preparation',reason:'Follow the existing taper and confirm logistics and familiar fuelling.',target:'race'}:practice.symptoms.length||!practice.comfortable.length?{title:'Race fuelling practice',reason:'Review tolerance in appropriate planned sessions; use familiar strategies.',target:'fuel'}:{title:'Maintain consistent preparation',reason:'Keep following TrainingPeaks and review recorded recovery and practice.',target:'training'};
+ return {t,w,o:preparation,r:race,recovery:r,a,ev,details:{...details,legs},fuel,priorities:priorities.slice(0,3),weekly,phase,practice};
+}
+const api={performance,weightTrajectory,weeklyPerformance,groupStatus,adaptiveDay,forecast,practiceReview,raceWeek,scheduling,coachIntent,checkIn,combinedRecovery,dailyCoach,fuelTotals,readinessByDiscipline,zoneReview,circuitAdvice,historyRows,parsePlan,mergePlan,planFor,calendar,compliance,creditRows,readiness,todayAdvice,coverage,raceRange,sport};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.Coach=api;
 })(globalThis);
 

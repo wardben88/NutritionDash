@@ -204,3 +204,10 @@ test('V10.2 race analysis shortcut and weekly credit dial retain existing eviden
  assert.match(b.main.innerHTML,/Missing records may reflect incomplete imports/);
  assert.equal(b.writes(),0);
 });
+test('V11 shared overview shows reasons, priority and evidence on all four tabs without storage writes',()=>{
+ const b=boot(null);assert.match(b.main.innerHTML,/Am I on track\?/);assert.match(b.main.innerHTML,/Today’s focus/);assert.match(b.main.innerHTML,/This week’s focus/);
+ b.go('training');assert.match(b.main.innerHTML,/Discipline preparation/);
+ b.go('nutrition');assert.match(b.main.innerHTML,/Fuelling assessment/);
+ b.go('progress');assert.match(b.main.innerHTML,/Weight trajectory/);assert.match(b.main.innerHTML,/Race fuel & heat practice/);assert.match(b.main.innerHTML,/Weekly coaching report/);
+ assert.equal(b.writes(),0);
+});

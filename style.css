@@ -911,3 +911,29 @@ nav .nav-utility{color:var(--muted)}
 .circuit-import:hover{background:#f3d5c3;color:var(--accent)}
 .simple-race .race-open:focus-visible,.c17-tap:focus-visible{outline-color:#f58b4d}
 @media(max-width:380px){.simple-race .goal-badge{padding-inline:6px}.simple-race .label{font-size:9px}.simple-race h3{font-size:17px}}
+
+/* V11: shared coach, evidence-based statuses, existing Studio Performance palette. */
+.v11-status,.v11-focus,.v11-week-focus,.v11-trajectory{display:grid;gap:12px}
+.v11-status p,.v11-week-focus p,.v11-trajectory p{margin:0}
+.v11-status-row,.v11-priority{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:14px;padding:12px;text-align:left;font:inherit;min-height:58px}
+.v11-priority{background:var(--card);border-color:var(--border)}
+.v11-status-row:hover,.v11-priority:hover{background:var(--surface);color:var(--ink);filter:none}
+.v11-status-row>span:first-child,.v11-priority>span:first-child{display:grid;gap:5px;min-width:0}
+.v11-status-row strong,.v11-priority strong{font-weight:650;line-height:1.3;overflow-wrap:anywhere}
+.v11-status-row small,.v11-priority small{font-weight:400;font-size:12px;color:var(--muted);line-height:1.45;overflow-wrap:anywhere}
+.v11-status-row .goal-badge{white-space:normal;max-width:130px;text-align:center;justify-self:end}
+.v11-priority>span:last-child{font-size:22px;color:var(--accent)}
+.v11-week-focus h3{margin:0}
+.v11-week-focus button{justify-self:start}
+.v11-discipline{padding:12px 0;border-bottom:1px solid var(--border)}
+.v11-discipline .goal-card-heading{gap:8px;margin-bottom:6px}
+.v11-discipline p{margin:5px 0}
+.v11-match{display:grid;grid-template-columns:1fr auto;gap:5px 8px;align-items:center;padding:9px 0;border-top:1px solid var(--border)}
+.v11-match small{grid-column:1/-1;color:var(--muted);line-height:1.4}
+.v11-week-mark{font-size:9px;color:var(--muted)}
+@media(max-width:380px){.v11-status-row{grid-template-columns:minmax(0,1fr);gap:6px}.v11-status-row .goal-badge{justify-self:start;max-width:100%}.v11-discipline .goal-card-heading{flex-wrap:wrap}}
+.v11-status-row{min-height:46px;padding:9px 11px}
+.v11-status-row strong{font-size:14px}
+.v11-status-row .goal-badge{font-size:11px;max-width:150px}
+.v11-status details p{margin:9px 0;line-height:1.45}
+@media(max-width:380px){.v11-status-row{grid-template-columns:minmax(0,1fr) auto;gap:8px}.v11-status-row .goal-badge{justify-self:end;max-width:125px}}
