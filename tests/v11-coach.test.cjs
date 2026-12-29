@@ -46,3 +46,13 @@ test('V11: calculations leave source records untouched and distinguish unrecorde
  assert.equal(A.groupStatus(A.calendar(s,a,date(-1),date(-1),end)[0].groups[0]).kind,'caution');
  assert.equal(A.groupStatus(r.a.today.groups[0]).kind,'neutral');assert.equal(JSON.stringify(s),snapshot);
 });
+
+test('Garmin diagnostic distinguishes explicit API limitation from transport problem and preserves recorded data',()=>{
+ const G=require('../garmin.js'),end='2026-12-30';
+ const snap={garminConnected:true,garmin:{diagnostics:{readiness:{status:'not exposed'},restingHr:{status:'received',days:28,sources:['Daily wellness']},battery:{status:'request issue',attempts:['HTTP 403']}}}};
+ assert.equal(G.syncMetric('readiness',[{date:end,readiness:54}],end,snap).text,'Not exposed by Personal API');
+ assert.equal(G.syncMetric('readiness',[{date:end,readiness:54}],end,snap).latest.readiness,54);
+ assert.equal(G.syncMetric('restingHr',[{date:end,restingHr:48}],end,snap).text,'Received · 28 days');
+ assert.equal(G.syncMetric('battery',[],end,snap).details,'HTTP 403');
+ assert.equal(G.syncMetric('hrv',[],end,snap).text,'Not received');
+});

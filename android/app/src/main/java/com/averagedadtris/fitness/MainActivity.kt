@@ -12,6 +12,7 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.webkit.*
 import android.widget.*
+import androidx.core.view.WindowCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -109,12 +110,14 @@ class MainActivity : ComponentActivity() {
         updater=AppUpdates(this,scope)
         window.statusBarColor=Color.rgb(238,237,233)
         window.navigationBarColor=Color.rgb(238,237,233)
+        WindowCompat.setDecorFitsSystemWindows(window,false)
+        val root = FrameLayout(this).apply { setBackgroundColor(Color.rgb(238,237,233)) }
         web=WebView(this)
         web.setBackgroundColor(Color.rgb(238,237,233))
-        web.layoutParams=ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT)
-        web.setOnApplyWindowInsetsListener { v,insets ->
+        web.layoutParams=FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT)
+        root.setOnApplyWindowInsetsListener { v,insets ->
             val bars=insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-            v.setPadding(bars.left,bars.top,bars.right,bars.bottom); insets
+            v.setPadding(bars.left,bars.top,bars.right,bars.bottom); WindowInsets.CONSUMED
         }
         val loader=WebViewAssetLoader.Builder().addPathHandler("/assets/",WebViewAssetLoader.AssetsPathHandler(this)).build()
         web.settings.apply {
@@ -157,7 +160,9 @@ class MainActivity : ComponentActivity() {
                 return true
             }
         }
-        setContentView(web)
+        root.addView(web)
+        setContentView(root)
+        root.requestApplyInsets()
         web.loadUrl("https://$origin/assets/index.html")
         onBackPressedDispatcher.addCallback(this,object:OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {

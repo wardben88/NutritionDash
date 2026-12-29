@@ -88,61 +88,122 @@ internal class GarminClient(private val key: String) {
         val dStart = end.minusDays(27)
         val days = sortedMapOf<String,JSONObject>()
         val warnings = mutableListOf<String>()
+        val outcomes = JSONObject()
+        val sources = mutableMapOf<String,MutableSet<String>>()
+        val attempts = mutableMapOf<String,MutableList<String>>()
+        var rateLimited = false
         fun row(d: String) = days.getOrPut(d) { JSONObject().put("date",d) }
-        fun optional(name: String, block: () -> Unit) {
-            try { block() } catch (e: Exception) { warnings.add(if(e is RequestError) "$name (HTTP ${e.code})" else "$name (unavailable)") }
+        fun inRange(d: String?, startDate: LocalDate = dStart): Boolean = d != null && d >= startDate.toString() && d <= end.toString()
+        fun addMetric(d: String?, k: String, v: Double?, lo: Double, hi: Double, source: String, startDate: LocalDate = dStart) {
+            if (!inRange(d,startDate) || v == null || v !in lo..hi) return
+            row(d!!).put(k,v)
+            sources.getOrPut(k) { mutableSetOf() }.add(source)
         }
-        optional("daily wellness") {
-            // Daily summary field aliases vary by device and account.
-            val body = get("/usersummary-service/v2/dailysummaries?startDate=$dStart&endDate=$end").trim()
-            val a = if(body.startsWith("[")) JSONArray(body) else if(body.startsWith("{")) {
-                val obj=JSONObject(body)
-                obj.optJSONArray("dailySummaries") ?: obj.optJSONArray("summaries") ?: JSONArray().put(obj)
-            } else JSONArray()
-            for (i in 0 until a.length()) {
-                val o = a.optJSONObject(i) ?: continue
-                val r = row(date(o) ?: continue)
-                add(r,"steps",number(o,"totalSteps","steps"),0.0,200000.0)
-                add(r,"restingHr",number(o,"restingHeartRate","restingHr","restingHeartRateInBeatsPerMinute"),1.0,250.0)
-                add(r,"stress",number(o,"averageStressLevel","avgStressLevel"),0.0,100.0)
-                add(r,"battery",number(o,"bodyBatteryMostRecentValue","bodyBatteryEnd","bodyBattery","bodyBatteryValue"),0.0,100.0)
-                add(r,"readiness",number(o,"trainingReadinessScore"),0.0,100.0)
-                add(r,"load",number(o,"acuteTrainingLoad","acuteLoad"),0.0,100000.0)
-                add(r,"recovery",number(o,"recoveryTimeHours","recoveryHours"),0.0,336.0)
+        fun mergeSummary(o: JSONObject, source: String, requestedDate: String? = null) {
+            val r = GarminWellness.summary(o)
+            val d = date(r) ?: requestedDate
+            if (!inRange(d) || (requestedDate != null && d != requestedDate)) return
+            for (k in r.keys()) if(k != "date") {
+                row(d!!).put(k,r.get(k))
+                sources.getOrPut(k) { mutableSetOf() }.add(source)
             }
         }
-        optional("sleep") {
-            val a = getArray("/sleep-service/sleep/dailySleepSummariesByDate?startDate=$dStart&endDate=$end")
-            for (i in 0 until a.length()) {
-                val o = a.optJSONObject(i) ?: continue
-                val r = row(date(o) ?: continue)
-                add(r,"sleepHours",number(o,"sleepTimeSeconds")?.div(3600),0.0,24.0)
+        fun optional(name: String, keys: List<String>, block: () -> Unit): Boolean {
+            if (rateLimited) {
+                outcomes.put(name,"skipped (rate limit)")
+                keys.forEach { attempts.getOrPut(it) { mutableListOf() }.add("rate limited") }
+                return false
+            }
+            return try {
+                block()
+                outcomes.put(name,"received response")
+                keys.forEach { attempts.getOrPut(it) { mutableListOf() }.add("response received") }
+                true
+            } catch (e: Exception) {
+                val state = if(e is RequestError) "HTTP ${e.code}" else if(e is org.json.JSONException || e is IllegalArgumentException) "unrecognised response format" else "network or timeout"
+                if(e is RequestError && e.code == 429) rateLimited = true
+                outcomes.put(name,state)
+                warnings.add("$name ($state)")
+                keys.forEach { attempts.getOrPut(it) { mutableListOf() }.add(state) }
+                false
+            }
+        }
+        optional("Daily wellness", listOf("restingHr","battery","stress","steps")) {
+            // Garmin V2 returns {"data":[{"calendarDate": ..., "heartRate":{"restingValue":...}, ...}]}.
+            GarminWellness.rows(get("/usersummary-service/v2/dailysummaries?startDate=$dStart&endDate=$end"),"dailySummaries","summaries")
+                .forEach { mergeSummary(it,"Daily wellness") }
+        }
+        optional("Sleep",listOf("sleepHours","sleepScore")) {
+            GarminWellness.rows(get("/sleep-service/sleep/dailySleepSummariesByDate?startDate=$dStart&endDate=$end"),"sleepSummaries").forEach { o ->
+                val d = date(o)
+                addMetric(d,"sleepHours",number(o,"sleepTimeSeconds","sleepDurationInSeconds")?.div(3600),0.0,24.0,"Sleep")
                 val score = o.optJSONObject("sleepScores")?.optJSONObject("overall")
-                add(r,"sleepScore",number(o,"sleepScore") ?: score?.let {number(it,"value","score")},0.0,100.0)
+                addMetric(d,"sleepScore",number(o,"sleepScore") ?: score?.let {number(it,"value","score")},0.0,100.0,"Sleep")
             }
         }
-        optional("HRV") {
-            val body = get("/hrv-service/hrv/daily/$dStart/$end")
-            val a = if (body.startsWith("[")) JSONArray(body) else if (body.startsWith("{")) JSONObject(body).optJSONArray("hrvSummaries") ?: JSONArray() else JSONArray()
-            for (i in 0 until a.length()) {
-                val o = a.optJSONObject(i) ?: continue
-                add(row(date(o) ?: continue),"hrv",number(o,"lastNightAvg","overnightHrv","averageHrv"),1.0,400.0)
+        optional("HRV",listOf("hrv")) {
+            GarminWellness.rows(get("/hrv-service/hrv/daily/$dStart/$end"),"hrvSummaries").forEach { o ->
+                addMetric(date(o),"hrv",number(o,"lastNightAvg","overnightHrv","averageHrv"),1.0,400.0,"HRV")
             }
         }
-        optional("VO2 max") {
-            val a = getArray("/metrics-service/metrics/maxmet/daily/$dStart/$end")
-            for (i in 0 until a.length()) {
-                val o = a.optJSONObject(i) ?: continue
+        optional("VO2 max",listOf("runVo2","bikeVo2")) {
+            // Garmin updates VO2 max only on qualifying activities; retain up to 90 days of separate estimates.
+            GarminWellness.rows(get("/metrics-service/metrics/maxmet/daily/$start/$end"),"maxMet").forEach { o ->
                 for ((field,metric) in listOf("generic" to "runVo2","cycling" to "bikeVo2")) {
                     val v = o.optJSONObject(field) ?: continue
-                    add(row(date(v) ?: continue),metric,number(v,"vo2MaxPreciseValue","vo2MaxValue"),1.0,120.0)
+                    addMetric(date(v) ?: date(o),metric,number(v,"vo2MaxPreciseValue","vo2MaxValue"),1.0,120.0,"VO2 max",start)
                 }
             }
         }
-        val metrics = listOf("restingHr","battery","sleepHours","hrv","readiness","load","recovery")
-        val missing = metrics.filter { name -> days.values.none { it.has(name) } }
+        optional("Body Battery report",listOf("battery")) {
+            GarminWellness.rows(get("/wellness-service/wellness/bodyBattery/reports/daily?startDate=$dStart&endDate=$end")).forEach { o ->
+                addMetric(date(o),"battery",GarminWellness.battery(o),0.0,100.0,"Body Battery report")
+            }
+        }
+        optional("Stress report",listOf("stress")) {
+            GarminWellness.rows(get("/usersummary-service/stats/stress/daily/$dStart/$end")).forEach { o ->
+                addMetric(date(o),"stress",GarminWellness.stress(o),0.0,100.0,"Stress report")
+            }
+        }
+        // Only use single-date calls for gaps, bounded per sync. An error stops that
+        // endpoint rather than hammering it. Prior device records are merged, not erased.
+        for (offset in 0L..9L) {
+            val d = end.minusDays(offset).toString()
+            if (days[d]?.has("restingHr") == true) continue
+            if (!optional("Daily heart rate",listOf("restingHr")) {
+                GarminWellness.rows(get("/wellness-service/wellness/dailyHeartRate?date=$d")).forEach { o ->
+                    val returned = date(o) ?: d
+                    if(returned == d) addMetric(d,"restingHr",number(o,"restingHeartRate"),1.0,250.0,"Daily heart rate")
+                }
+            }) break
+        }
+        for (offset in 0L..2L) {
+            val d = end.minusDays(offset).toString()
+            if (days[d]?.has("battery") == true && days[d]?.has("restingHr") == true) continue
+            if (!optional("Single-day wellness",listOf("battery","restingHr","stress","steps")) {
+                GarminWellness.rows(get("/usersummary-service/usersummary/daily?calendarDate=$d")).forEach { mergeSummary(it,"Single-day wellness",d) }
+            }) break
+        }
+        val metrics = listOf("restingHr","battery","sleepHours","hrv","readiness","load","recovery","runVo2","bikeVo2","stress","steps","sleepScore")
+        val notDocumented = setOf("readiness","load","recovery")
+        val diagnostics = JSONObject()
+        for (k in metrics) {
+            val count = days.values.count { it.has(k) }
+            val tried = attempts[k].orEmpty()
+            val status = when {
+                count > 0 -> "received"
+                k in notDocumented -> "not exposed"
+                tried.any { it != "response received" } -> "request issue"
+                else -> "not returned"
+            }
+            diagnostics.put(k,JSONObject().put("status",status).put("days",count)
+                .put("sources",JSONArray(sources[k]?.toList() ?: emptyList<String>()))
+                .put("attempts",JSONArray(tried.distinct())))
+        }
+        val missing = metrics.filter { diagnostics.getJSONObject(it).optString("status") == "not returned" }
         if(missing.isNotEmpty()) warnings.add("No values returned: " + missing.joinToString(", "))
         return JSONObject().put("activities",acts).put("days",JSONArray(days.values.filter { it.length()>1 }))
             .put("fetchedAt",java.time.Instant.now().toString()).put("warnings",JSONArray(warnings))
+            .put("diagnostics",diagnostics).put("endpointStatus",outcomes)
     }
 }

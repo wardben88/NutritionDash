@@ -208,7 +208,7 @@ function syncMonitor(state,end,native=null,now=Date.now()){
  return rows.map(r=>{
   const enabled=!!(r.prefix&&native),connected=enabled&&!!native[r.prefix+'Connected'],pull=connected?native[r.prefix+'Last']||null:null,elapsed=Date.parse(pull);
   const wellness=r.name==='Garmin'?['restingHr','battery','sleepHours','hrv','readiness','load','recovery'].map(key=>({key,date:latest((state.garminDays||[]).filter(x=>finite(x[key])),end)})):null;
-  const missingWellness=wellness?.filter(x=>!x.date||age(x.date,end)>7)||[];
+  const missingWellness=wellness?.filter(x=>(!x.date||age(x.date,end)>7)&&native?.garmin?.diagnostics?.[x.key]?.status!=='not exposed')||[];
   const stale=!r.date||age(r.date,end)>7||(r.name==='RENPHO'&&(!r.detailDate||age(r.detailDate,end)>7));
   const status=enabled&&connected&&native.busy?'Syncing':enabled&&!connected?'Not connected':enabled&&connected&&!native.auto?'Paused':enabled&&connected&&(!Number.isFinite(elapsed)||now-elapsed>24*3600000||/fail|error|denied|expired|unauthori[sz]ed/i.test(String(native[r.prefix+'Message']||'')))?'Check sync':stale?'Check records':missingWellness.length?'Partial wellness':connected?'Current records':r.name==='Circuit 17'?'Local records':'Manual records';
   return {...r,wellness,missingWellness,connected,pull,status,kind:stale||['Not connected','Paused','Check sync','Partial wellness'].includes(status)?'caution':status==='Syncing'?'neutral':'good',message:enabled?native[r.prefix+'Message']||'':null};

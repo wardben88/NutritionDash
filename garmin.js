@@ -88,9 +88,23 @@ function valid(b){
  if(b.garminActivities!==undefined&&(!Array.isArray(b.garminActivities)||new Set(b.garminActivities.map(r=>r?.key)).size!==b.garminActivities.length||!b.garminActivities.every(r=>r&&C.iso(r.date)&&typeof r.key==='string'&&typeof r.title==='string'&&typeof r.activityType==='string'&&['Swim','Bike','Run','Walk','Strength','Other'].includes(r.type)&&Number.isFinite(r.hours)&&r.hours>0&&r.hours<=168&&['distance','hr','power','maxHr'].every(k=>r[k]==null||typeof r[k]==='number'&&Number.isFinite(r[k])&&r[k]>=0))))throw Error('Invalid Garmin activities');
  return b
 }
+// A documented unavailable API metric is not a broken connection. A stored value can
+// still be shown (e.g. manual import), without claiming a current successful API pull.
+function syncMetric(k,rows,end,snapshot){
+ const latest=rows.filter(r=>C.iso(r.date)&&r.date<=end&&typeof r[k]==='number'&&metric(k,r[k])!==null).sort((a,b)=>a.date.localeCompare(b.date)).at(-1);
+ const info=snapshot?.garminConnected?snapshot?.garmin?.diagnostics?.[k]:null;
+ const status=info?.status;
+ let text=latest?(C.day(end)-C.day(latest.date)>7?'Stored · older than 7 days':'Recorded'):'Not received';
+ if(status==='not exposed')text='Not exposed by Personal API';
+ else if(status==='request issue')text='Request issue · check details';
+ else if(status==='not returned')text='No value returned';
+ else if(status==='received')text='Received · '+info.days+' day'+(info.days===1?'':'s');
+ if(snapshot?.busy&&snapshot?.garminConnected)text='Syncing…';
+ return {latest,text,status,details:info?.attempts?.filter(x=>x!=='response received').join(' · ')||'',sources:info?.sources?.join(' · ')||''};
+}
 function race(tp,ga,end,g,source='auto'){
  let a=C.raceEstimate(tp,end,g),b=C.raceEstimate(ga,end,g),legs=a.legs.map((l,i)=>{let use=source==='garmin'||source==='auto'&&(l.minutes===null||b.legs[i].longest>l.longest||b.legs[i].longest===l.longest&&b.legs[i].sessionDate>l.sessionDate);return {...(use?b.legs[i]:l),source:use?'Garmin':'TrainingPeaks'}});
  let complete=legs.every(l=>l.minutes!==null);return {...a,legs,complete,limited:legs.some(l=>l.limited),finish:complete?legs.reduce((s,l)=>s+l.minutes,a.transition):null}
 }
-const api={fields,metric,day,parseCsv,parseJson,merge,valid,race};if(typeof module==='object'&&module.exports)module.exports=api;else root.Garmin=api;
+const api={fields,metric,day,parseCsv,parseJson,merge,valid,race,syncMetric};if(typeof module==='object'&&module.exports)module.exports=api;else root.Garmin=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

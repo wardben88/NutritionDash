@@ -84,7 +84,7 @@ window.finishNativeTrainingPeaksImport=function(){
 };
 window.refreshAndroidSync=function(){
   try{
-    const s=JSON.parse(AndroidSync.getSnapshot()), status=JSON.stringify([s.busy,s.garminLast,s.healthLast,s.garminConnected,s.healthConnected,s.auto,s.garminMessage,s.healthMessage]);
+    const s=JSON.parse(AndroidSync.getSnapshot()), status=JSON.stringify([s.busy,s.garminLast,s.healthLast,s.garminConnected,s.healthConnected,s.auto,s.garminMessage,s.healthMessage,s.garmin?.fetchedAt]);
     syncStatus=s;
     if(!loadError){
       const result=AndroidSyncCore.mergeNative(state,s,today(),C,G);
