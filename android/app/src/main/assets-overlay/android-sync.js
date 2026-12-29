@@ -24,10 +24,21 @@ function syncPanel(){
   container.querySelector('#androidSyncNow').onclick=()=>{AndroidSync.syncNow();if(window.AndroidSync.refreshCalendar)AndroidSync.refreshCalendar();};
   return container;
 }
+function updatePanel(){
+  if(typeof AndroidSync.checkAppUpdates!=='function')return null;
+  const section=document.createElement('section');section.id='appUpdatesPanel';section.className='card';
+  let version='Unknown';try{version=AndroidSync.installedAppVersion()}catch{}
+  section.innerHTML='<div class="row"><h3>App updates</h3><span class="tag">V'+esc(version)+'</span></div><p class="note">Check GitHub Releases for a newer signed Fitness Dashboard APK. Your existing data stays on your phone.</p><div class="row"><button id="checkAppUpdates">Check for updates</button><button class="subtle" id="installLocalUpdate">Choose APK</button></div>';
+  section.querySelector('#checkAppUpdates').onclick=()=>AndroidSync.checkAppUpdates();
+  section.querySelector('#installLocalUpdate').onclick=()=>AndroidSync.chooseUpdateApk();
+  return section;
+}
 function place(){
   document.querySelector('#androidSyncPanel')?.remove();
+  document.querySelector('#appUpdatesPanel')?.remove();
   if(page==='data') {
     main.querySelector('.stack')?.prepend(syncPanel());
+    const updates=updatePanel();if(updates)main.querySelector('.stack')?.prepend(updates);
     const label=main.querySelector('#workouts')?.closest('label');
     if(label){
       const native=document.createElement('button');

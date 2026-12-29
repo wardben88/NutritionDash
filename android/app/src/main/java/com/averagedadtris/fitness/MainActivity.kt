@@ -26,6 +26,7 @@ import java.io.ByteArrayOutputStream
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     private lateinit var store: SyncStore
+    private lateinit var updater: AppUpdates
     private var loaded=false
     private var syncing=false
     private val scope=MainScope()
@@ -83,6 +84,9 @@ class MainActivity : ComponentActivity() {
         val callback = fileCallback; fileCallback=null
         callback?.onReceiveValue(selected)
     }
+    private val updateDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && ::updater.isInitialized) updater.importApk(uri)
+    }
     private val workoutDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && uri.scheme == "content") readWorkoutCsv(uri)
     }
@@ -102,6 +106,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store=SyncStore(this)
+        updater=AppUpdates(this,scope)
         window.statusBarColor=Color.rgb(16,20,28)
         window.navigationBarColor=Color.rgb(18,21,29)
         web=WebView(this)
@@ -202,7 +207,7 @@ class MainActivity : ComponentActivity() {
     private fun openExternal(uri:Uri) {
         try { startActivity(Intent(Intent.ACTION_VIEW,uri)) } catch(_:Exception) { message("No app can open this link") }
     }
-    override fun onResume() { super.onResume(); if(::web.isInitialized) { refresh(); calendarOnOpen() } }
+    override fun onResume() { super.onResume(); if(::updater.isInitialized) updater.onResume(); if(::web.isInitialized) { refresh(); calendarOnOpen() } }
     override fun onDestroy() { scope.cancel(); if(::web.isInitialized) { web.removeJavascriptInterface("AndroidSync"); web.destroy() }; super.onDestroy() }
     private fun refresh() {
         if(loaded) web.evaluateJavascript("window.refreshAndroidSync && window.refreshAndroidSync()",null)
@@ -248,6 +253,13 @@ class MainActivity : ComponentActivity() {
         dialog.show()
     }
     inner class Bridge {
+        @JavascriptInterface fun installedAppVersion():String=updater.version()
+        @JavascriptInterface fun checkAppUpdates()=runOnUiThread { updater.check() }
+        @JavascriptInterface fun chooseUpdateApk()=runOnUiThread {
+            if(updater.isBusy()) message("An update is already running")
+            else try { updateDocument.launch(arrayOf("application/vnd.android.package-archive","application/octet-stream","*/*")) } catch(_:Exception) { message("Unable to open Downloads") }
+        }
+
         @JavascriptInterface fun calendarStatus(): String = JSONObject()
             .put("connected",store.calendarEnabled).put("busy",calendarBusy).put("message",calendarMessage)
             .put("length",pendingCalendar?.length ?: 0).toString()
