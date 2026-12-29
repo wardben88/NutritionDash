@@ -161,7 +161,11 @@ class MainActivity : ComponentActivity() {
         web.loadUrl("https://$origin/assets/index.html")
         onBackPressedDispatcher.addCallback(this,object:OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if(web.canGoBack()) web.goBack() else { isEnabled=false; onBackPressedDispatcher.onBackPressed() }
+                web.evaluateJavascript("window.dashboardBack ? window.dashboardBack() : false") { handled ->
+                    if (handled != "true") {
+                        if(web.canGoBack()) web.goBack() else { isEnabled=false; onBackPressedDispatcher.onBackPressed() }
+                    }
+                }
             }
         })
         NativeSync.schedule(this)
@@ -253,6 +257,7 @@ class MainActivity : ComponentActivity() {
         dialog.show()
     }
     inner class Bridge {
+        @JavascriptInterface fun haptic()=runOnUiThread { web.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }
         @JavascriptInterface fun installedAppVersion():String=updater.version()
         @JavascriptInterface fun checkAppUpdates()=runOnUiThread { updater.check() }
         @JavascriptInterface fun chooseUpdateApk()=runOnUiThread {

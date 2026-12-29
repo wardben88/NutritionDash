@@ -36,7 +36,7 @@ internal object NativeSync {
                         val warnings=data.optJSONArray("warnings")
                         val n=data.optJSONArray("activities")?.length() ?: 0
                         val days=data.optJSONArray("days")?.length() ?: 0
-                        store.status("garmin","$n activities · $days wellness days" + if((warnings?.length() ?: 0)>0) " · some wellness endpoints unavailable" else "",true)
+                        store.status("garmin","$n activities · $days wellness days" + if((warnings?.length() ?: 0)>0) " · " + (0 until (warnings?.length() ?: 0)).joinToString("; ") { warnings?.optString(it).orEmpty() } else "",true)
                     }
                 } catch(e: CancellationException) { throw e }
                 catch(e: GarminClient.RequestError) { failed=true; store.status("garmin",e.display(),false) }

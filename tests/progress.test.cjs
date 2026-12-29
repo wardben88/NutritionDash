@@ -54,3 +54,11 @@ test('Garmin-only activities are retained, matching imported summaries count onc
  const result=P.effectiveWorkouts(tp,ga);assert.equal(result.length,2);
  assert.equal(P.training(tp,result,end).hours,2);
 });
+test('V10.1 incomplete plan cannot claim Ironman on track; sufficient evidence can',()=>{
+ const bike=[workout(1),workout(2),workout(3)];
+ assert.equal(P.training(bike,bike,end,{known:3}).kind,'neutral');
+ const all=Array.from({length:18},(_,i)=>workout(i+1,['Swim','Bike','Run'][i%3]));
+ assert.equal(P.training(all,all,end,{known:18}).kind,'good');
+ assert.equal(P.training(all,all,end,{known:18,unknownDuration:true}).kind,'neutral');
+ assert.equal(P.training([workout(1,'Run',.1),workout(2,'Run',0),workout(3,'Run',0)],bike,end,{known:3}).kind,'caution');
+});

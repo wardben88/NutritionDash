@@ -27,7 +27,7 @@ test('seeded legacy storage produces goal status and existing pages stay readabl
   b.renphoWeights??=[];b.renphoWeights.push({date:d,kg:88+.4*i/7,source:'RENPHO · Health Connect',at:d+'T00:00:00Z'});
   b.workouts.push({date:d,type,title:'Test '+type,hours,planned:hours,distance,plannedDistance:distance,tss:75,intensity:.7,power:null,hr:140});
  }
- const app=boot(JSON.stringify(b));assert.match(app.main.innerHTML,/simple-race[^]*?Plan on track/);app.go('dashboardDetails');
+ const app=boot(JSON.stringify(b));assert.match(app.main.innerHTML,/simple-race[^]*?Insufficient data/);app.go('dashboardDetails');
  assert.match(app.main.innerHTML,/Estimated finish/);app.go('body');assert.match(app.main.innerHTML,/goalWeightChart/);
  for(const p of ['body','training','race','performance','garmin','nutrition','strength','trends','data','overview'])app.go(p);
  assert.equal(app.writes(),0);
@@ -106,7 +106,7 @@ test('V7.3 focused coach views retain fuel, diary, history and settings across n
  s.planDays=A.parsePlan('WorkoutDay,WorkoutType,Title,PlannedDuration,PlannedDistanceInMeters\n'+d+',Bike,Ride,1.5,45000\n'+next+',Run,Long run,2,18000',d,next).days;
  s.renphoWeights=[{date:d,kg:90,source:'RENPHO · Health Connect',at:d+'T00:00:00Z'}];
  const app=boot(JSON.stringify(s)),run=code=>vm.runInContext(code,app.context),click=dataset=>app.events.click[0]({target:{closest:()=>({dataset})}});
- app.go('nutrition');assert.match(app.main.innerHTML,/Adaptive nutrition coach/);assert.match(app.main.innerHTML,/30–60 <small>g carb\/h/);assert.match(app.main.innerHTML,/Fuel for the work ahead/);assert.match(app.main.innerHTML,/Weekly nutrition review/);
+ app.go('nutrition');assert.match(app.main.innerHTML,/Fuel training first/);assert.match(app.main.innerHTML,/30–60 <small>g carb\/h/);assert.match(app.main.innerHTML,/Fuel for the work ahead/);assert.match(app.main.innerHTML,/Weekly nutrition review/);
  assert.doesNotMatch(app.main.innerHTML,/nutritionCoachForm|nutritionChart|Daily log history|7-day weight average/);
  assert.match(app.main.innerHTML,/Set up smart targets/);click({nutritionDay:'1'});assert.match(app.main.innerHTML,/Tomorrow/);assert.match(app.main.innerHTML,/Long run/);assert.match(app.main.innerHTML,/Next 7 days/);assert.match(app.main.innerHTML,/Daily nutrition guide/);
  click({nutritionView:'progress'});assert.match(app.main.innerHTML,/Weekly nutrition review/);assert.match(app.main.innerHTML,/nutritionChart/);assert.match(app.main.innerHTML,/Daily log history/);assert.match(app.main.innerHTML,/Macros, hydration/);
@@ -182,4 +182,15 @@ test('V10 simplified views use real inputs, hide analysis and retain navigation'
  b.go('progress');assert.match(b.main.innerHTML,/Aspirational goal/);assert.match(b.main.innerHTML,/12 <small>%/);assert.match(b.main.innerHTML,/82 kg/);
  for(const [page,root] of Object.entries({race:'progress',body:'progress',coach:'overview',fuel:'nutrition',strength:'training',data:'overview'}))assert.equal(run('navPage('+JSON.stringify(page)+')'),root);
  assert.equal(b.writes(),0);
+});
+test('V10.1 editable event date, milestones, Garmin diagnostics and back navigation render',()=>{
+ const C=require('../core.js'),s=C.blank();s.eventDate='2027-07-01';s.eventMilestones=['fuel'];
+ const app=boot(JSON.stringify(s)),run=x=>vm.runInContext(x,app.context);
+ assert.match(app.main.innerHTML,/1 JULY 2027/);
+ app.go('training');assert.match(app.main.innerHTML,/premium-week/);
+ app.go('plan');assert.equal(run('window.dashboardBack()'),true);assert.equal(run('page'),'training');
+ app.go('progress');assert.match(app.main.innerHTML,/1\/4 completed/);
+ app.go('garmin');assert.match(app.main.innerHTML,/Recovery sync diagnostics/);assert.match(app.main.innerHTML,/Not received/);
+ app.go('data');assert.match(app.main.innerHTML,/name="eventDate"[^>]*2027-07-01/);
+ assert.equal(app.writes(),0);
 });

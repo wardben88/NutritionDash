@@ -66,3 +66,20 @@ test('adaptive suggestion needs two separate easy complete sets at identical loa
 test('coach module included in web cache and Android assets',()=>{
  assert.match(fs.readFileSync('index.html','utf8'),/coach\.js/);assert.match(fs.readFileSync('sw.js','utf8'),/coach\.js/);assert.match(fs.readFileSync('android/app/build.gradle.kts','utf8'),/"coach\.js"/);
 });
+test('V10.1 Circuit credit is capped and never added to overlapping imported strength',()=>{
+ const s=C.blank(),day='2026-12-26';
+ s.planDays=A.parsePlan(csv(day+',Strength,Strength,0.5,,,'),day,day,at).days;
+ s.circuitSessions=[{at:day+'T00:00:00.000Z',seconds:1200,planned:null,rounds:1,mode:'cindy',entries:[{round:1,exercise:'Inverted rows',target:'5',resistance:'',done:true}]}];
+ const p=A.compliance(s,[],day,day,end);
+ assert.equal(p.credited,1/3);assert.equal(p.actualHours,null);
+ const both=A.compliance(s,[w(day,'Strength',.4)],day,day,end);
+ assert.equal(both.credited,.4);assert.equal(both.actualHours,.4);
+ assert.equal(A.creditRows(s,[],end).find(r=>r.type==='Strength').hours,1/3);
+ assert.equal(A.compliance(s,[],day,day,day).credited,null);
+});
+test('V10.1 event date and milestone backup fields are optional and validated',()=>{
+ const s=C.blank();s.eventDate='2027-06-20';s.eventMilestones=['equipment'];
+ assert.deepEqual(C.validBackup(structuredClone(s)).eventMilestones,['equipment']);
+ assert.throws(()=>C.validBackup({...s,eventDate:'2027-02-31'}),/Invalid event date/);
+ assert.throws(()=>C.validBackup({...s,eventMilestones:['fake']}),/Invalid event milestones/);
+});

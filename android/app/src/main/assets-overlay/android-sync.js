@@ -8,14 +8,14 @@ function syncPanel(){
   container.id='androidSyncPanel';container.className='card';
   const s=syncStatus;
   container.innerHTML='<div class="row"><h3>Automatic sync</h3><span class="tag '+(s.busy?'warn':'')+'">'+(s.busy?'Syncing…':s.auto?'Enabled':'Paused')+'</span></div>'+
-    '<p>Private to this phone · sync approximately every 4 hours, subject to Android battery settings.</p>'+
+    '<p>Connect the sources below. Automatic sync is private to this phone and subject to Android battery settings.</p>'+
     '<div class="listline"><strong>Garmin Connect</strong><span>'+ (s.garminConnected?'Key saved':'Not connected')+'</span></div><p class="note">'+esc(s.garminMessage||'Connect your personal API key')+'<br>Last successful pull: '+esc(fmt(s.garminLast))+'</p>'+
     '<div class="row"><button id="androidGarminConnect" class="subtle">'+(s.garminConnected?'Replace key':'Connect Garmin')+'</button>'+(s.garminConnected?'<button id="androidGarminDisconnect" class="subtle">Disconnect</button>':'')+'</div>'+
     '<div class="listline" style="margin-top:12px"><strong>MyNetDiary / RENPHO</strong><span>'+(s.healthConnected?'Permission enabled':'Not connected')+'</span></div><p class="note">'+esc(s.healthMessage||'Connect Health Connect')+'<br>Last successful pull: '+esc(fmt(s.healthLast))+'</p>'+
     '<div class="row"><button id="androidHealthConnect" class="subtle">'+(s.healthConnected?'Manage permissions':'Connect Health Connect')+'</button>'+(s.healthConnected?'<button id="androidHealthDisconnect" class="subtle">Pause</button>':'')+'</div>'+
     '<p class="note">Enable MyNetDiary Nutrition write access and RENPHO weight/body fat sharing in Health Connect. Tap Manage permissions after updating to allow Body fat. Food logs are marked unconfirmed because diary completeness is not shared; confirm finished days in Nutrition.</p>'+
     '<div class="row" style="margin-top:12px"><label><input id="androidAuto" type="checkbox" '+(s.auto?'checked':'')+'> Background sync</label><button id="androidSyncNow" '+(s.busy?'disabled':'')+'>Sync now</button></div>'+
-    '<p class="note">Connect your TrainingPeaks calendar under More → TrainingPeaks calendar link. Completed workouts still use CSV. Circuit workouts save directly to this app. RENPHO is the body-composition source. New Garmin activities feed the training views and race estimates without duplicating matching TrainingPeaks workouts.</p>';
+    '<p class="note">Connect your TrainingPeaks calendar under Settings → TrainingPeaks calendar link. Completed workouts still use CSV. Circuit workouts save directly to this app. RENPHO is the body-composition source. New Garmin activities feed the training views and race estimates without duplicating matching TrainingPeaks workouts.</p>';
   container.querySelector('#androidGarminConnect').onclick=()=>AndroidSync.connectGarmin();
   container.querySelector('#androidGarminDisconnect')?.addEventListener('click',()=>AndroidSync.disconnectGarmin());
   container.querySelector('#androidHealthConnect').onclick=()=>AndroidSync.connectHealth();
@@ -88,7 +88,7 @@ window.refreshAndroidSync=function(){
     syncStatus=s;
     if(!loadError){
       const result=AndroidSyncCore.mergeNative(state,s,today(),C,G);
-      if(result.changed){if(!save(result.next))return;toast('Automatic sync: dashboard updated');}
+      if(result.changed){if(!save(result.next,false))return;syncRender();toast('Automatic sync: dashboard updated');}
     }
     if(status!==lastStatus){lastStatus=status;place();}
   }catch(e){console.warn('Local sync could not be merged');toast('Automatic sync data could not be validated; existing data kept');}

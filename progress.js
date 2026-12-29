@@ -33,7 +33,7 @@ function effectiveWorkouts(manual,garmin){
  }
  return rows;
 }
-function training(tp,activity,end){
+function training(tp,activity,end,coverage=null){
  const eligible=activity.filter(r=>Number.isFinite(r.hours)&&r.hours>0&&r.type!=='Day Off');
  const latestDate=latest(eligible,end),fresh=age(latestDate,end)!=null&&age(latestDate,end)<=7;
  // Plan credit must come from the logged TrainingPeaks plan, not duplicate Garmin rows.
@@ -46,9 +46,11 @@ function training(tp,activity,end){
   return {sport:s,...planStatus(p,tpFresh,2),plan:p,hours:recorded.length?recorded.reduce((a,w)=>a+w.hours,0):null};
  });
  // A discipline below plan warrants attention, even if aggregate hours are high.
+ const known=coverage?.known??coverage??new Set(tp.filter(r=>r.date<end&&C.day(r.date)>=C.day(end)-28&&r.planned>0).map(r=>r.date)).size;
+ const enough=known>=14&&!coverage?.unknownDuration&&disciplines.every(d=>d.plan.sessions>=2&&d.plan.matched>0);
  const result=overall.kind==='good'&&disciplines.some(d=>d.kind==='caution'||d.kind==='off')?
-  status('caution','Overall duration is on track, but a discipline is below its logged plan.'):overall;
- return {...result,plan,latestDate,tpDate,fresh,hours,disciplines};
+  status('caution','Recorded overall duration is high, but a discipline is below its logged plan.'):overall.kind==='good'&&!enough?status('neutral','Incomplete plan evidence: at least 14 of 28 known days, duration-based plans and two planned sessions with recorded completion evidence in each discipline are needed for an on-track assessment.'):coverage!==null&&!enough&&overall.kind==='off'?status('caution','Recorded duration is below the imported plan, but plan or completion coverage is incomplete. Check imports before interpreting this as off track.'):overall;
+ return {...result,plan,latestDate,tpDate,fresh,hours,disciplines,known,completeEvidence:enough};
 }
 // Preserve separate raw histories; select a single weight per date for trend calculations.
 function weightRecords(state){
@@ -247,3 +249,4 @@ function advisor(state,activity,end,race,native=null){
 const api={composition,syncMonitor,extendedReview,enduranceProgress,advisor,WEIGHT_GOAL,LOSS_RATE,age,latest,effectiveWorkouts,training,weightRecords,weight,overall,freshness,recovery,weeklyReview,bestSessions,raceEvidence,reminders};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.Progress=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
+

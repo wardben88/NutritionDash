@@ -729,3 +729,28 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .simple-card,.simple-advice,.simple-fold{margin:12px 0;padding:18px;border-radius:20px;box-shadow:none}.simple-card h3,.simple-advice h3{font-size:16px;letter-spacing:-.2px}.simple-intake{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px 0}.simple-intake>div{min-width:0}.simple-intake strong{display:block;font-size:clamp(20px,5vw,31px);letter-spacing:-1px;line-height:1.17;margin-top:4px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.simple-intake strong small{font-size:12px;color:var(--muted);letter-spacing:0}.simple-macros{border-top:1px solid var(--border);padding-top:13px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.simple-macros>div{min-width:0;display:grid;gap:4px}.simple-macros span,.simple-macros small{font-size:11px;color:var(--muted);overflow-wrap:anywhere}.simple-macros strong{font-size:16px;font-variant-numeric:tabular-nums}.simple-advice{border-left:3px solid var(--accent);background:#202c28}.simple-advice p{color:var(--ink);line-height:1.5;margin:7px 0 0}.simple-fold>summary{font-size:14px;font-weight:650;color:var(--ink);cursor:pointer;padding:5px 0}.simple-fold-content{display:grid;gap:10px;margin-top:12px}.simple-fold-content>.card{margin:0}.simple-sport{padding:12px 0;border-top:1px solid var(--border)}.simple-sport .row>span{font-size:12px;color:var(--muted)}.simple-sport .macro-track{margin-top:9px;height:5px}.simple-sport .macro-track i{background:var(--accent)}.simple-card .goal-card-heading,.simple-card .row{flex-wrap:wrap}
 @media(max-width:380px){.simple-race{padding:15px;gap:8px}.simple-count strong{font-size:38px}.simple-card,.simple-advice,.simple-fold{padding:15px}.simple-tile.card{padding:12px}.simple-intake strong{font-size:21px}.simple-macros{gap:5px}}
 @media(max-width:1023px){nav button{flex:1 1 0;min-width:0;max-width:none;min-height:49px}.dashboard-actions .header-sync{min-height:44px}}
+
+/* V10.1 — one quieter dark performance surface, consistent rhythm and hierarchy. */
+:root{--premium-surface:#171d27;--premium-edge:#ffffff15;--premium-radius:18px;--premium-gap:14px}
+body{font-feature-settings:"tnum" 1;letter-spacing:0}
+.card,.hero,.simple-card,.nut-hero,.simple-tile{border-radius:var(--premium-radius);border-color:var(--premium-edge);box-shadow:0 4px 18px #0002;background:var(--premium-surface)}
+.simple-race{background:linear-gradient(130deg,#202e31,#19232b 65%,#171d27);border:1px solid #b8ec7730}
+.simple-heading h2,.nut-header h2{font-size:27px;font-weight:700;letter-spacing:-.8px}
+.simple-heading p,.nut-header p{color:var(--muted);font-size:13px}
+.card h3{font-size:15px;font-weight:650;letter-spacing:-.15px}
+.simple-advice{border-left:3px solid var(--accent);background:linear-gradient(110deg,#242e29,#171d27);padding:16px}
+.simple-advice h3{color:var(--accent)}
+.simple-advice p{margin-bottom:0}
+.premium-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:13px 0}
+.week-cell{min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;background:#ffffff07;border:1px solid transparent;border-radius:12px;color:var(--ink);font-size:12px;min-height:78px}
+.week-cell small,.week-cell span{color:var(--muted);font-size:10px;line-height:1.2;overflow-wrap:anywhere;text-align:center}
+.week-cell strong{font-size:17px;font-weight:650}
+.week-cell.week-current{border-color:var(--accent);background:#b8ec7711}
+.week-cell.week-current strong{color:var(--accent)}
+.milestone-row{display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--premium-edge);margin:0}
+.milestone-row input{width:22px;height:22px;accent-color:var(--accent);flex:none}
+.milestone-row span{display:flex;flex-direction:column;gap:4px}
+.milestone-row small{color:var(--muted)}
+button,summary{transition:background .16s ease,color .16s ease,transform .14s ease;border-radius:12px}
+button:not(:disabled):active{transform:scale(.985)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}

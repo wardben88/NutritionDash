@@ -47,13 +47,15 @@ function calendar(state,activity,start,end,today){
  const byDate=new Map();for(const r of rows){if(!byDate.has(r.date))byDate.set(r.date,[]);byDate.get(r.date).push(r)}
  return dayRange(start,end).map(date=>{
   const p=planFor(state,date),completed=byDate.get(date)||[];
-  const types=[...new Set([...p.entries.map(e=>sport(e.type)),...completed.map(e=>sport(e.type))])].filter(t=>t!=='Day Off');
+  const strength=(state.circuitSessions||[]).filter(h=>localDay(h.at)===date&&date<=today&&h.entries.some(e=>e.done));
+  const circuitHours=sum(strength,'seconds')/3600;
+  const types=[...new Set([...p.entries.map(e=>sport(e.type)),...completed.map(e=>sport(e.type)),...(circuitHours>0?['Strength']:[])])].filter(t=>t!=='Day Off');
   const groups=types.map(type=>{
    const entries=p.entries.filter(e=>sport(e.type)===type),actual=completed.filter(e=>sport(e.type)===type);
    const goal=sum(entries,'planned'),distance=sum(entries,'plannedDistance'),hours=sum(actual,'hours'),km=sum(actual,'distance');
-   return {type,entries,actual,goal:goal||null,distance:distance||null,hours:actual.length?hours:null,actualDistance:km||null,credit:date<today&&goal>0?Math.min(goal,hours):null};
+   const localHours=type==='Strength'?circuitHours:0,creditHours=Math.max(hours,localHours);
+   return {type,entries,actual,goal:goal||null,distance:distance||null,hours:actual.length?hours:null,localHours:localHours||null,creditHours:creditHours||null,actualDistance:km||null,credit:date<today&&goal>0?Math.min(goal,creditHours):null};
   });
-  const strength=(state.circuitSessions||[]).filter(h=>localDay(h.at)===date&&date<=today&&h.entries.some(e=>e.done));
   return {...p,groups,completed,strength,rest:p.entries.some(e=>sport(e.type)==='Day Off')&&!p.entries.some(e=>sport(e.type)!=='Day Off'),hours:sum(p.entries,'planned')||null,hasFuture:date>today};
  });
 }
@@ -73,7 +75,7 @@ function historyRows(state,activity){
 }
 function creditRows(state,activity,end,days=56){
  const start=C.fromDay(C.day(end)-days),all=calendar(state,activity,start,end,end);
- return all.flatMap(d=>d.groups.filter(g=>g.goal>0||g.hours>0).map(g=>({date:d.date,type:g.type,title:'Daily discipline total',planned:g.goal,hours:g.hours})));
+ return all.flatMap(d=>d.groups.filter(g=>g.goal>0||g.creditHours>0).map(g=>({date:d.date,type:g.type,title:'Daily discipline total',planned:g.goal,hours:g.creditHours})));
 }
 function readiness(state,activity,end,recovery){
  const keys=recovery.signals.filter(s=>s.usable),flags=keys.filter(s=>s.flag),reported=recovery.readiness;
@@ -232,3 +234,4 @@ function coachIntent(q){
 const api={adaptiveDay,forecast,practiceReview,raceWeek,scheduling,coachIntent,checkIn,combinedRecovery,dailyCoach,fuelTotals,readinessByDiscipline,zoneReview,circuitAdvice,historyRows,parsePlan,mergePlan,planFor,calendar,compliance,creditRows,readiness,todayAdvice,coverage,raceRange,sport};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.Coach=api;
 })(globalThis);
+
