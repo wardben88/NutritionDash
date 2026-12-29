@@ -80,8 +80,8 @@ test('legacy paused rest and completed workout history retain their original val
 
 test('Cindy starts a 20-minute AMRAP, counts rounds, saves partial reps and preserves old data',()=>{
  let s=C.blank();s.weights=[{date:'2026-12-26',kg:90}];s=S.action(s,'start',null,at,C);
- assert.equal(s.circuitDraft.plan,4);delete s.circuitDraft.simple;assert.equal(S.cindyRemaining(s.circuitDraft,at),1200);
- assert.deepEqual(S.exercises.map(e=>[e.n,e.count]),[['Kettlebell push press',5],['Push-ups',10],['Air squats',15]]);
+ assert.equal(s.circuitDraft.plan,4);delete s.circuitDraft.simple;delete s.circuitDraft.variant;assert.equal(S.cindyRemaining(s.circuitDraft,at),1200);
+ assert.deepEqual(S.exercises.map(e=>[e.n,e.count]),[['Inverted rows',5],['Push-ups',10],['Air squats',15]]);
  for(let i=0;i<12;i++)s=S.action(s,'done',null,at+1000*(i+1),C);
  assert.equal(s.circuitDraft.round,5);assert.deepEqual(S.cindyScore(s.circuitDraft.logs),{rounds:4,reps:0});
  s=S.action(s,'load','8 kg',at+13000,C);s=S.action(s,'rep',1,at+14000,C);s=S.action(s,'rep',1,at+15000,C);
@@ -100,12 +100,12 @@ test('Cindy completion never invents reps after timer expiration, and empty draf
 });
 
 test('single tap Circuit starts at 20:00 and advances one whole prescribed exercise per tap',()=>{
- let s=S.start(C.blank(),at);assert.equal(s.circuitDraft.simple,true);assert.equal(S.cindyRemaining(s.circuitDraft,at),1200);
- let html=S.view(s,C,'2026-12-27');assert.match(html,/data-c17="done"/);assert.match(html,/Kettlebell push press/);assert.match(html,/5 reps/);
+ let s=S.start(C.blank(),at);assert.equal(s.circuitDraft.simple,true);assert.equal(s.circuitDraft.variant,'inverted-row');assert.equal(S.cindyRemaining(s.circuitDraft,at),1200);
+ let html=S.view(s,C,'2026-12-27');assert.match(html,/data-c17="done"/);assert.match(html,/Inverted rows/);assert.match(html,/5 reps/);
  assert.doesNotMatch(html,/data-c17="rep"|data-c17="effort"|c17Load|Rep counter/);
  assert.throws(()=>S.action(s,'rep',1,at+1000,C),/prescribed exercise/);
  assert.throws(()=>S.action(s,'effort','easy',at+1000,C),/prescribed exercise/);
- s=S.action(s,'done',null,at+8000,C);assert.equal(s.circuitDraft.logs[0].reps,5);assert.equal(s.circuitDraft.index,1);
+ s=S.action(s,'done',null,at+8000,C);assert.equal(s.circuitDraft.logs[0].reps,5);assert.equal(s.circuitDraft.logs[0].exercise,'Inverted rows');assert.equal(s.circuitDraft.index,1);
  assert.equal(S.cindyRemaining(s.circuitDraft,at+8000),1192);
  html=S.view(s,C,'2026-12-27');assert.match(html,/Push-ups/);assert.match(html,/10 reps/);
  s=S.action(s,'done',null,at+20000,C);s=S.action(s,'done',null,at+36000,C);
@@ -114,4 +114,16 @@ test('single tap Circuit starts at 20:00 and advances one whole prescribed exerc
  s=S.validateState(C.validBackup(JSON.parse(JSON.stringify(s))));
  s=S.action(s,'done',null,at+1200000,C);assert.equal(s.circuitDraft,null);assert.equal(s.circuitSessions[0].entries.length,3);
  assert.equal(s.circuitSessions[0].seconds,1200);assert.ok(s.circuitSessions[0].entries.every(e=>e.done&&!e.effort));
+});
+
+test('older push press drafts remain readable and finish using their original exercise sequence',()=>{
+ let s=S.start(C.blank(),at);delete s.circuitDraft.variant;delete s.circuitDraft.simple;
+ s=S.action(s,'done',null,at+5000,C);
+ assert.equal(s.circuitDraft.logs[0].exercise,'Kettlebell push press');
+ s=S.validateState(C.validBackup(JSON.parse(JSON.stringify(s))));
+ s=S.action(s,'done',null,at+10000,C);s=S.action(s,'done',null,at+15000,C);
+ assert.match(S.view(s,C,'2026-12-27'),/Kettlebell push press/);
+ s=S.action(s,'finish',null,at+20000,C);
+ assert.equal(s.circuitSessions[0].entries[0].exercise,'Kettlebell push press');
+ s=S.start(s,at+21000);assert.match(S.view(s,C,'2026-12-27'),/Inverted rows/);
 });

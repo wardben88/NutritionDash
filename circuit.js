@@ -41,18 +41,24 @@ kb("Kettlebell halo","4–6 reps per direction","Shoulders · Core","halo",["Sta
 kb("Kettlebell dead bug","6–8 reps per side","Core","deadbug",["Lie on your back with knees above hips; hold a light bell securely with both hands above your chest, away from your face.","Keeping the bell still, slowly extend one leg without arching your lower back.","Return that leg and repeat on the other side."],"Keep the reach short and bend your knees if needed; skip if you cannot hold the bell securely.",true),
 kb("Kettlebell front rack march","8 lifts per rack side","Core · Hips · Shoulders","march",["Stand tall with the bell supported in one front rack position near your shoulder.","March in place with small alternating knee lifts, keeping the torso steady.","Put the bell down safely, change rack sides and repeat."],"Avoid leaning back or sideways; use a lighter bell if balance is difficult.",true)
 ];
-const cindyExercises=[
+const pushPressCindyExercises=[
  {n:"Kettlebell push press",target:"5 reps",count:5,gear:"Kettlebell",type:["Kettlebell"],area:"Shoulders · Triceps · Legs",steps:["Hold a manageable kettlebell securely by its horns at chest height.","Dip slightly at the knees, then drive through your legs and press the bell overhead.","Lower under control to chest height and reset."],tip:"Five total reps using both hands. Keep ribs down and stop if you cannot control the bell overhead."},
  {n:"Push-ups",target:"10 reps",count:10,gear:"Bodyweight",type:["Bodyweight"],area:"Chest · Triceps · Core",steps:["Start in a straight high plank.","Lower your chest under control with elbows angled back.","Press back up while maintaining a straight torso."],tip:"Use a stable elevated surface if floor push-ups compromise your form."},
  {n:"Air squats",target:"15 reps",count:15,gear:"Bodyweight",type:["Bodyweight"],area:"Quads · Glutes",steps:["Stand with feet comfortably apart.","Sit down between your hips with heels grounded.","Stand tall to complete each rep."],tip:"Keep knees tracking over toes and use a comfortable depth."}
 ];
+const cindyExercises=[
+ {n:"Inverted rows",target:"5 reps",count:5,gear:"Bodyweight · secure low bar or rings",type:["Bodyweight"],area:"Upper back · Biceps · Core",steps:["Use a stable, load-rated low bar or securely anchored rings. Grasp with both hands and set your feet firmly on the ground.","Brace your torso in a straight line and pull your chest toward the bar or handles.","Lower slowly until your arms are comfortably extended, then repeat."],tip:"Adjust the body angle to a manageable difficulty; use a more upright position if needed. Do not use loose furniture or an unsecured bar."},
+ ...pushPressCindyExercises.slice(1)
+];
 const CINDY_SECONDS=1200,CINDY_MAX_ROUNDS=400;
-const workoutExercises=d=>d.plan===4?cindyExercises:d.plan===3?exercises:legacyExercises;
+const cindyMoves=d=>d?.variant==='inverted-row'?cindyExercises:pushPressCindyExercises;
+const workoutExercises=d=>d.plan===4?cindyMoves(d):d.plan===3?exercises:legacyExercises;
 const cindyRemaining=(d,ms=Date.now())=>Math.max(0,Math.ceil((d.start+CINDY_SECONDS*1000-ms)/1000));
 const cindyScore=entries=>{let rounds=0,reps=0;for(const e of entries){if(e.done&&e.exercise==="Air squats"){rounds++;reps=0}else reps+=e.reps||0}return {rounds,reps}};
 const scoreText=h=>{const a=cindyScore(h.entries);return a.rounds+" rounds + "+a.reps+" reps"};
 function validCindy(d){
- return d&&d.plan===4&&(d.simple===undefined||d.simple===true)&&(!d.simple||(d.reps===0&&d.load===''&&d.effort==null))&&int(d.start,0,8640000000000000)&&d.phase==='exercise'&&int(d.round,1,CINDY_MAX_ROUNDS)&&int(d.index,0,2)&&Array.isArray(d.logs)&&d.logs.length===(d.round-1)*3+d.index&&int(d.reps,0,cindyExercises[d.index].count)&&d.repsOther===0&&d.side==='left'&&typeof d.load==='string'&&d.load.length<=120&&(d.effort==null||['easy','moderate','hard'].includes(d.effort))&&d.logs.every((l,i)=>{const e=cindyExercises[i%3];return l&&l.round===Math.floor(i/3)+1&&l.exercise===e.n&&l.target===e.target&&l.done===true&&l.reps===e.count&&l.repsOther===null&&typeof l.resistance==='string'&&l.resistance.length<=120&&(l.effort===undefined||['easy','moderate','hard'].includes(l.effort))});
+ const moves=cindyMoves(d);
+ return d&&d.plan===4&&(d.variant===undefined||d.variant==='inverted-row')&&(d.simple===undefined||d.simple===true)&&(!d.simple||(d.reps===0&&d.load===''&&d.effort==null))&&int(d.start,0,8640000000000000)&&d.phase==='exercise'&&int(d.round,1,CINDY_MAX_ROUNDS)&&int(d.index,0,2)&&Array.isArray(d.logs)&&d.logs.length===(d.round-1)*3+d.index&&int(d.reps,0,moves[d.index].count)&&d.repsOther===0&&d.side==='left'&&typeof d.load==='string'&&d.load.length<=120&&(d.effort==null||['easy','moderate','hard'].includes(d.effort))&&d.logs.every((l,i)=>{const e=moves[i%3];return l&&l.round===Math.floor(i/3)+1&&l.exercise===e.n&&l.target===e.target&&l.done===true&&l.reps===e.count&&l.repsOther===null&&typeof l.resistance==='string'&&l.resistance.length<=120&&(l.effort===undefined||['easy','moderate','hard'].includes(l.effort))});
 }
 const legacyNames={"0": "Bicep curls", "1": "Resistance band reverse flyes", "4": "Banded glute kickbacks", "5": "Banded hip abductions", "6": "Single-arm banded chest flyes", "7": "Pallof press with circular motions", "8": "Single-arm banded row", "9": "Rotational banded punches"};
 const MAX_SECS=604800, defaults={rounds:1,rest:30,roundRest:60};
@@ -94,10 +100,10 @@ function startLegacy(s,ms=Date.now(),quick=false){
 }
 function start(s,ms=Date.now()){
  if(s.circuitDraft)throw Error('Resume or finish the existing workout first');
- return {...s,circuitDraft:{plan:4,simple:true,start:ms,round:1,index:0,phase:'exercise',logs:[],reps:0,repsOther:0,side:'left',load:'',effort:null}};
+ return {...s,circuitDraft:{plan:4,simple:true,variant:'inverted-row',start:ms,round:1,index:0,phase:'exercise',logs:[],reps:0,repsOther:0,side:'left',load:'',effort:null}};
 }
 function finishCindy(s,d,ms,Core){
- const logs=[...d.logs], e=cindyExercises[d.index];
+ const logs=[...d.logs], e=cindyMoves(d)[d.index];
  if(!d.simple&&d.reps>0)logs.push({...entryFor(d,d.reps===e.count),repsOther:null});
  if(!logs.length)return {...s,circuitDraft:null};
  const h={at:nowIso(d.start),seconds:Math.min(CINDY_SECONDS,elapsed(d,ms)),mode:'cindy',planned:null,rounds:logs.at(-1).round,entries:logs};
@@ -106,7 +112,7 @@ function finishCindy(s,d,ms,Core){
 function cindyAction(s,d,a,arg,ms,Core){
  if(a==='discard')return {...s,circuitDraft:null};
  if(a==='finish'||cindyRemaining(d,ms)===0)return finishCindy(s,d,ms,Core);
- const e=cindyExercises[d.index];
+ const e=cindyMoves(d)[d.index];
  if(a==='done'){
   d.logs.push({...entryFor(d,true),reps:e.count,repsOther:null});
   if(d.round===CINDY_MAX_ROUNDS&&d.index===2){
@@ -167,7 +173,7 @@ function cDate(at){return new Date(at).toLocaleDateString('en-AU',{timeZone:'Aus
 function dayKey(at){const p=new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(at)),g=t=>p.find(x=>x.type===t).value;return g('year')+'-'+g('month')+'-'+g('day')}
 const timer=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 const duration=s=>Math.floor(s/60)+'m '+String(s%60).padStart(2,'0')+'s';
-const media=(e,i,small=false)=>cindyExercises.includes(e)?'':'<img class="'+(small?'c17-thumb':'c17-demo')+'" src="'+esc(e.img||'./circuit/exercises/'+String(i+1).padStart(2,'0')+'.webp')+'" alt="'+esc(e.n)+' illustrated start and movement poses" '+(small?'loading="lazy"':'')+' decoding="async">';
+const media=(e,i,small=false)=>(cindyExercises.includes(e)||pushPressCindyExercises.includes(e))?'':'<img class="'+(small?'c17-thumb':'c17-demo')+'" src="'+esc(e.img||'./circuit/exercises/'+String(i+1).padStart(2,'0')+'.webp')+'" alt="'+esc(e.n)+' illustrated start and movement poses" '+(small?'loading="lazy"':'')+' decoding="async">';
 const btn=(label,a,cls='subtle',arg='')=>'<button type="button" class="'+cls+'" data-c17="'+a+'"'+(arg!==''?' data-arg="'+esc(arg)+'"':'')+'>'+esc(label)+'</button>';
 const guide=e=>'<ol class="c17-steps">'+e.steps.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol><div class="c17-tip"><strong>Technique tip</strong><p>'+esc(e.tip)+'</p></div>';
 let voice=false,screen='home',query='',selected=null,lastSaved=null;
@@ -206,7 +212,7 @@ function posePreview(e){
 function muscleBalance(s,today){
  const areas=new Map(),first=new Date(today+'T00:00:00Z').getTime()-6*86400000;
  const sessions=(s.circuitSessions||[]).filter(h=>dayKey(h.at)<=today&&new Date(dayKey(h.at)+'T00:00:00Z').getTime()>=first);
- for(const h of sessions)for(const x of h.entries){if(!x.done)continue;const e=[...cindyExercises,...exercises].find(e=>e.n===x.exercise);if(!e)continue;for(const area of e.area.split(' · '))areas.set(area,(areas.get(area)||0)+1)}
+ for(const h of sessions)for(const x of h.entries){if(!x.done)continue;const e=[...cindyExercises,...pushPressCindyExercises,...exercises].find(e=>e.n===x.exercise);if(!e)continue;for(const area of e.area.split(' · '))areas.set(area,(areas.get(area)||0)+1)}
  return '<section class="card"><h3>Muscle group coverage · 7 days</h3>'+(areas.size?'<div class="c17-area-grid">'+[...areas].sort((a,b)=>b[1]-a[1]).map(([k,v])=>'<div><span>'+esc(k)+'</span><strong>'+v+'</strong></div>').join('')+'</div>':'<p class="note">No current-plan movements recorded in this window.</p>')+'<p class="note">Counts completed stations matching the current plan. Compound exercises count toward multiple areas; this is not a measure of training load.</p></section>';
 }
 function progressPanel(s,e){
@@ -218,7 +224,7 @@ function prepPanel(kind){
  return '<details class="card c17-prep"><summary>'+(warm?'Warm-up · 3 minutes':'Cool-down · 2 minutes')+'</summary><p class="note">'+(warm?'Easy marching, controlled hip hinges and shoulder movements. Rehearse the first exercises with no weight or a very light bell.':'Walk gently and move through a comfortable range. Let breathing settle; stop if dizzy or uncomfortable.')+'</p><div class="c17-actions">'+btn('Start '+(warm?'warm-up':'cool-down'),'prep-start','subtle',seconds)+btn('Stop timer','prep-stop')+'</div><p class="note" id="c17PrepTimer" role="timer">Ready</p></details>';
 }
 function cindyTap(d){
- const active=!!d,e=cindyExercises[active?d.index:0];
+ const active=!!d,e=active?cindyMoves(d)[d.index]:cindyExercises[0];
  return '<button type="button" class="c17-tap" data-c17="'+(active?'done':'start')+'">'+
  '<span class="c17-tap-kicker">'+(active?'Round '+d.round+' · Exercise '+(d.index+1)+' of 3':'20-minute AMRAP')+'</span>'+
  '<span class="c17-tap-time" '+(active?'id="c17CindyTimer" role="timer"':'')+'>'+timer(active?cindyRemaining(d):CINDY_SECONDS)+'</span>'+
@@ -227,14 +233,14 @@ function cindyTap(d){
  '<span class="c17-tap-hint">'+(active?'Tap once after all prescribed reps':'Tap to start workout')+'</span></button>';
 }
 function cindyHome(s,Core,today){
- const d=s.circuitDraft,a=Core.circuitSummary(s.circuitSessions||[],today,7),history=(s.circuitSessions||[]).filter(h=>h.mode==='cindy').sort((a,b)=>b.at.localeCompare(a.at));
+ const d=s.circuitDraft,a=Core.circuitSummary(s.circuitSessions||[],today,7),history=(s.circuitSessions||[]).filter(h=>h.mode==='cindy'&&h.entries[0]?.exercise==='Inverted rows').sort((a,b)=>b.at.localeCompare(a.at));
  return (d?'<section class="card"><p>Finish your previous saved circuit before starting the new one.</p>'+btn('Resume workout','resume','c17-start')+'</section>':cindyTap(null))+'<section class="card c17-round-preview"><h3>Each round</h3>'+
  cindyExercises.map(e=>'<div class="c17-round-row"><strong>'+esc(e.n)+'</strong><span>'+esc(e.target)+'</span></div>').join('')+
  '<p class="note">Keep a controlled pace and rest whenever needed. The timer keeps running.</p></section>'+
  '<div class="c17-mini-grid"><section class="card"><span class="label">Last 7 days</span><div class="value">'+a.sessions+' <small>sessions</small></div></section>'+(history.length?'<section class="card"><span class="label">Last workout</span><div class="value">'+esc(scoreText(history[0]))+'</div></section>':'')+'</div>';
 }
 function cindyWorkout(s){
- const d=s.circuitDraft,next=cindyExercises[(d.index+1)%3],score=cindyScore(d.logs);
+ const d=s.circuitDraft,next=cindyMoves(d)[(d.index+1)%3],score=cindyScore(d.logs);
  return cindyTap(d)+'<section class="card c17-simple-stats"><div><span class="label">Rounds complete</span><strong>'+score.rounds+'</strong></div><div><span class="label">Exercises complete</span><strong>'+d.logs.length+'</strong></div></section>'+
  '<section class="card c17-simple-next"><span class="label">Up next</span><strong>'+esc(next.n)+' · '+esc(next.target)+'</strong></section>'+
  '<div class="c17-early-end">'+btn('End early','end','subtle')+'</div>';
