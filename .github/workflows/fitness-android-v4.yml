@@ -1,4 +1,4 @@
-name: Fitness Dashboard Android V13.2
+name: Fitness Dashboard Android V13.3
 on:
   push:
     branches: [main, android-auto-sync-v4]
@@ -26,7 +26,7 @@ jobs:
       - name: Install Android platform
         uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+          packages: 'platform-tools platforms;android-36 platforms;android-35 build-tools;35.0.0'
       - name: Test private sync merge
         run: node --test tests/{circuit,insights,navigation,progress,render,v58,v60,v61-calendar,v62-nutrition,v71-adaptive-nutrition,v80-coach,v90-coach,v11-coach,v112-recovery,v113-coaching,v120-coach,v130-coach,v131-midnight,update}.test.cjs android/tests/sync.test.cjs
       - name: Package dashboard
@@ -34,7 +34,7 @@ jobs:
       - name: Publish APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Fitness-Dashboard-V13.2
+          name: Fitness-Dashboard-V13.3
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - name: Publish SDK signing tool for local signing
@@ -42,4 +42,18 @@ jobs:
         with:
           name: Android-APK-Signer
           path: ${{ env.ANDROID_HOME }}/build-tools/35.0.0/lib/apksigner.jar
+          if-no-files-found: error
+
+      - name: Package public Android build tools for local private builds
+        run: |
+          mkdir -p local-tools/build-tools
+          sdk="$ANDROID_HOME/build-tools/35.0.0"
+          cp -a "$sdk"/{aapt,aapt2,apksigner,d8,zipalign,lib,lib64,core-lambda-stubs.jar} local-tools/build-tools/
+          cp "$ANDROID_HOME/platforms/android-35/android.jar" local-tools/android.jar
+          curl -fsSL https://repo.maven.apache.org/maven2/org/eclipse/jdt/ecj/3.39.0/ecj-3.39.0.jar -o local-tools/ecj.jar
+          tar -czf local-tools.tgz -C local-tools .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Android-Local-Build-Tools
+          path: local-tools.tgz
           if-no-files-found: error

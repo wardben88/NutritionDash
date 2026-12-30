@@ -267,6 +267,13 @@ class MainActivity : ComponentActivity() {
         dialog.show()
     }
     inner class Bridge {
+        @JavascriptInterface fun openSystemSettings() = runOnUiThread {
+            try {
+                startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + packageName)))
+            } catch (e: Exception) {
+                android.widget.Toast.makeText(this@MainActivity, "System settings unavailable", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
         @JavascriptInterface fun setAppearance(dark:Boolean)=runOnUiThread {
             val surface=if(dark) Color.rgb(9,18,30) else Color.rgb(233,238,245)
             if(::rootFrame.isInitialized)rootFrame.setBackgroundColor(surface)

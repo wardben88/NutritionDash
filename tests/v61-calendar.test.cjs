@@ -41,5 +41,5 @@ test('invalid feed, recurring events, empty window and conflicting events do not
 });
 test('native integration link does not enter dashboard backup data; calendar and CSV fallbacks present',()=>{
  const app=fs.readFileSync('app.js','utf8'),html=fs.readFileSync('index.html','utf8'),native=fs.readFileSync('android/app/src/main/java/com/averagedadtris/fitness/MainActivity.kt','utf8'),store=fs.readFileSync('android/app/src/main/java/com/averagedadtris/fitness/SyncStore.kt','utf8'),net=fs.readFileSync('android/app/src/main/java/com/averagedadtris/fitness/TrainingCalendar.kt','utf8');
- assert.match(html,/V13\.2/);assert.match(html,/training-calendar\.js/);assert.match(app,/calendarSubscriptionPanel\(\)/);assert.match(app,/window.AndroidSync.connectCalendar\(url\)/);assert.doesNotMatch(app,/localStorage.setItem\([^\n]*url/);assert.match(store,/calendar_ciphertext/);assert.match(net,/endsWith\("\.trainingpeaks\.com"\)/);assert.match(native,/fun calendarChunk/);
+ assert.match(html,/V13\.3/);assert.match(html,/training-calendar\.js/);assert.match(app,/calendarSubscriptionPanel\(\)/);assert.match(app,/window.AndroidSync.connectCalendar\(url\)/);assert.doesNotMatch(app,/localStorage.setItem\([^\n]*url/);assert.match(store,/calendar_ciphertext/);assert.match(net,/endsWith\("\.trainingpeaks\.com"\)/);assert.match(native,/fun calendarChunk/);
 });
