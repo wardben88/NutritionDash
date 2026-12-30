@@ -11,14 +11,14 @@ test('primary destinations and utilities are in the mobile navigation',()=>{
  assert.match(overlay,/btn.onclick=\(\)=>\{go\('data'\)/);
  assert.doesNotMatch(overlay,/AndroidSync\.circuit\(\)/);
 });
-test('Midnight workspace defaults to dark, supports light and matching native chrome',()=>{
+test('Soft Studio workspace defaults to dark, supports light and matching native chrome',()=>{
  assert.match(css,/:root\[data-theme="dark"\]/);
- const midnight=fs.readFileSync("midnight.css","utf8");assert.match(midnight,/--bg:#e9eef5/);assert.match(midnight,/--bg:#09121e/);
+ const midnight=fs.readFileSync("midnight.css","utf8");assert.match(midnight,/--studio-bg:#f1f0ed/);assert.match(midnight,/--studio-bg:#1b1b1e/);
  assert.match(css,/nav::after\{content:.*?--nav-position/);
- assert.match(html,/<meta name="theme-color" content="#09121e">/);
- assert.equal(JSON.parse(fs.readFileSync('manifest.webmanifest')).theme_color,'#09121e');
+ assert.match(html,/<meta name="theme-color" content="#1b1b1e">/);
+ assert.equal(JSON.parse(fs.readFileSync('manifest.webmanifest')).theme_color,'#1b1b1e');
  const styles=fs.readFileSync('android/app/src/main/res/values/styles.xml','utf8');
- assert.match(styles,/windowLightStatusBar">false/);assert.match(styles,/statusBarColor">#09121e/);
+ assert.match(styles,/windowLightStatusBar">false/);assert.match(styles,/statusBarColor">#1b1b1e/);
  const native=fs.readFileSync('android/app/src/main/java/com/averagedadtris/fitness/MainActivity.kt','utf8');
- assert.match(native,/fun setAppearance\(dark:Boolean\)/);assert.match(native,/Color.rgb\(233,238,245\)/);
+ assert.match(native,/fun setAppearance\(dark:Boolean\)/);assert.match(native,/Color.rgb\(241,240,237\)/);
 });

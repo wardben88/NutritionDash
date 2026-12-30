@@ -110,7 +110,7 @@ class MainActivity : ComponentActivity() {
         store=SyncStore(this)
         updater=AppUpdates(this,scope)
         val dark = getSharedPreferences("appearance", MODE_PRIVATE).getBoolean("dark", true)
-        val surface = if(dark) Color.rgb(9,18,30) else Color.rgb(233,238,245)
+        val surface = if(dark) Color.rgb(27,27,30) else Color.rgb(241,240,237)
         window.statusBarColor=surface
         window.navigationBarColor=surface
         WindowCompat.getInsetsController(window,window.decorView).apply { isAppearanceLightStatusBars=!dark; isAppearanceLightNavigationBars=!dark }
@@ -275,7 +275,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         @JavascriptInterface fun setAppearance(dark:Boolean)=runOnUiThread {
-            val surface=if(dark) Color.rgb(9,18,30) else Color.rgb(233,238,245)
+            val surface=if(dark) Color.rgb(27,27,30) else Color.rgb(241,240,237)
             if(::rootFrame.isInitialized)rootFrame.setBackgroundColor(surface)
             if(::web.isInitialized)web.setBackgroundColor(surface)
             window.statusBarColor=surface;window.navigationBarColor=surface
