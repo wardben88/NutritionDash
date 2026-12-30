@@ -227,7 +227,7 @@ function cindyTap(d){
  const active=!!d,e=active?cindyMoves(d)[d.index]:cindyExercises[0];
  return '<button type="button" class="c17-tap" data-c17="'+(active?'done':'start')+'">'+
  '<span class="c17-tap-kicker">'+(active?'Round '+d.round+' · Exercise '+(d.index+1)+' of 3':'20-minute AMRAP')+'</span>'+
- '<span class="c17-tap-time" '+(active?'id="c17CindyTimer" role="timer"':'')+'>'+timer(active?cindyRemaining(d):CINDY_SECONDS)+'</span>'+
+ '<span class="studio-circuit-ring" style="--ring:'+ (100*(active?cindyRemaining(d):CINDY_SECONDS)/CINDY_SECONDS)+'%"><span class="c17-tap-time" '+(active?'id="c17CindyTimer" role="timer"':'')+'>'+timer(active?cindyRemaining(d):CINDY_SECONDS)+'</span></span>'+ 
  '<span class="c17-tap-exercise">'+esc(e.n)+'</span><span class="c17-tap-target">'+esc(e.target)+'</span>'+
  '<span class="c17-tap-action">'+(active?'Complete &amp; next':'Start workout')+'</span>'+
  '<span class="c17-tap-hint">'+(active?'Tap once after all prescribed reps':'Tap to start workout')+'</span></button>';
@@ -286,6 +286,7 @@ function bind(host){
   const s=host.state();if(host.blocked()){host.toast('Restore a valid backup first');return false}
   try{const next=action(s,a,arg,Date.now(),host.Core);validateState(next);
    if(!host.save(next,false))return false;
+   if(['start','done','finish'].includes(a))host.haptic?.();
    if(s.circuitDraft&&!next.circuitDraft&&a!=='discard'){lastSaved=(next.circuitSessions||[]).find(h=>h.at===nowIso(s.circuitDraft.start));screen=lastSaved?'complete':'home';host.toast(lastSaved?'Circuit saved to Fitness Dashboard':'No exercises completed')}
    return true;
   }catch(e){host.toast(e.message);return false}
@@ -322,7 +323,7 @@ function bind(host){
   if(d?.plan===4&&cindyRemaining(d)===0){if(commit('finish')&&host.active()){announce('Time is up');redraw(true)}return}
   if(!host.active()||screen!=='workout'){release();return}
   if(!d)return;
-  if(d.plan===4){const el=root.querySelector('#c17CindyTimer');if(el)el.textContent=timer(cindyRemaining(d))}
+  if(d.plan===4){const el=root.querySelector('#c17CindyTimer');if(el){const left=cindyRemaining(d);el.textContent=timer(left);el.parentElement?.style.setProperty('--ring',100*left/CINDY_SECONDS+'%')}}
   const elapsedEl=root.querySelector('#c17Elapsed');if(elapsedEl)elapsedEl.textContent=timer(elapsed(d));const quickEl=root.querySelector('#c17QuickTimer');if(quickEl)quickEl.textContent=timer(Math.max(0,900-elapsed(d)));
   if(d.phase==='rest'){const r=remaining(d),el=root.querySelector('#c17Timer');if(el)el.textContent=timer(r);if(r===0&&d.paused===null&&commit('next'))redraw(true)}
  }
