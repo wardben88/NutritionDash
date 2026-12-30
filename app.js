@@ -378,7 +378,7 @@ const darkMode=()=>appearance==='dark'||appearance==='system'&&!!schemeQuery?.ma
 function applyAppearance(){
  const dark=darkMode();
  if(document.documentElement){document.documentElement.dataset.theme=dark?'dark':'light';document.documentElement.style.colorScheme=dark?'dark':'light'}
- const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute('content',dark?'#171a20':'#e9edea');
+ const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute('content',dark?'#09121e':'#e9eef5');
  try{window.AndroidSync?.setAppearance?.(dark)}catch{}
 }
 function changeAppearance(value){if(!['dark','light','system'].includes(value))return;appearance=value;try{localStorage.setItem(THEME_KEY,value)}catch{toast('Appearance could not be saved')}applyAppearance();render()}
