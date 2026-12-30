@@ -950,3 +950,18 @@ nav .nav-utility{color:var(--muted)}
 .v112-guidance-link small{font-weight:400;color:var(--muted,#686763);white-space:normal;line-height:1.4}
 .v112-load details table{font-size:.83rem}
 @media(max-width:360px){.v112-load-grid,.v112-recovery-context{grid-template-columns:1fr}}
+
+/* V11.3 actionable coaching: compact status cards, readable evidence and next steps. */
+.v113-inline-advice{font-size:12px;font-weight:400;line-height:1.4;color:var(--muted);overflow-wrap:anywhere;text-align:left}
+.v113-advice{display:grid;gap:12px;margin:10px 0 4px;padding:12px;border-radius:12px;border:1px solid var(--border);background:var(--surface);min-width:0;line-height:1.5}
+.v113-advice p,.v113-advice div{margin:0;min-width:0}
+.v113-advice p>strong,.v113-advice div>strong{display:block;margin-bottom:4px;font-size:13px;color:var(--ink);font-weight:700}
+.v113-advice p>span{display:block;font-size:13px;overflow-wrap:anywhere;color:var(--muted)}
+.v113-advice ul{margin:5px 0 0;padding:0 0 0 18px;font-size:14px;line-height:1.45;color:var(--ink)}
+.v113-advice li+li{margin-top:7px}
+.v113-recheck{border-top:1px solid var(--border);padding-top:9px}
+.v11-status-row>span:first-child{display:grid;gap:4px;min-width:0}
+.v11-status-row{align-items:start}
+.v11-status-row .goal-badge{align-self:center}
+.v11-discipline details{margin-top:6px}
+@media(max-width:360px){.v113-advice{padding:10px}.v11-status-row{grid-template-columns:minmax(0,1fr) auto}.v11-status-row .goal-badge{max-width:110px}}

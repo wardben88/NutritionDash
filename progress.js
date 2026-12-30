@@ -221,12 +221,12 @@ function reminders(state,end,native=null,now=Date.now()){
  const data=(name)=>records.find(r=>r.name===name);
  const outdated=(r,max=7)=>!r?.day||r.age>max;
  const weight=data('Weight'),bf=data('RENPHO body fat'),tp=data('TrainingPeaks (completed)');
- if(outdated(tp))add('TrainingPeaks',tp.day?'Latest completed plan record is '+tp.age+' days old.':'Import completed and planned workouts.','data');
+ if(outdated(tp))add('TrainingPeaks',tp.day?'Latest completed plan record is '+tp.age+' days old. Refresh your plan and import recent workouts.csv.':'Import completed and planned workouts.','data');
  if(outdated(weight)||outdated(bf))add('RENPHO / weight','Recent '+(outdated(weight)&&outdated(bf)?'weight and body-fat records are missing':outdated(weight)?'weight records are missing':'RENPHO body-fat records are missing')+'. Check scale or Health Connect.');
  const wellness=latest((state.garminDays||[]).filter(r=>r.sleepHours>0||r.restingHr>0),end);
- if(!wellness||age(wellness,end)>3)add('Garmin wellness','Recent sleep or resting heart rate is missing.','garmin');
+ if(!wellness||age(wellness,end)>3)add('Garmin wellness','Recent sleep or resting heart rate is missing. Sync your watch to Garmin Connect, then sync the dashboard.','garmin');
  const food=data('Nutrition (complete days)');
- if(state.nutrition.length&&outdated(food))add('Nutrition','No recently confirmed complete diary day.','nutrition');
+ if(state.nutrition.length&&outdated(food))add('Nutrition','No recently confirmed complete diary day. Finish logging in MyNetDiary, sync and mark days complete.','nutrition');
  if(native){
   for(const [prefix,label] of [['garmin','Garmin sync'],['health','Health Connect sync']]){
    if(!native[prefix+'Connected'])continue;
@@ -263,7 +263,9 @@ function syncMonitor(state,end,native=null,now=Date.now()){
   const missingWellness=wellness?.filter(x=>(!x.date||age(x.date,end)>7)&&native?.garmin?.diagnostics?.[x.key]?.status!=='not exposed')||[];
   const stale=!r.date||age(r.date,end)>7||(r.name==='RENPHO'&&(!r.detailDate||age(r.detailDate,end)>7));
   const status=enabled&&connected&&native.busy?'Syncing':enabled&&!connected?'Not connected':enabled&&connected&&!native.auto?'Paused':enabled&&connected&&(!Number.isFinite(elapsed)||now-elapsed>24*3600000||/fail|error|denied|expired|unauthori[sz]ed/i.test(String(native[r.prefix+'Message']||'')))?'Check sync':stale?'Check records':missingWellness.length?'Partial wellness':connected?'Current records':r.name==='Circuit 17'?'Local records':'Manual records';
-  return {...r,wellness,missingWellness,connected,pull,status,kind:stale||['Not connected','Paused','Check sync','Partial wellness'].includes(status)?'caution':status==='Syncing'?'neutral':'good',message:enabled?native[r.prefix+'Message']||'':null};
+  const sourceAction={Garmin:'Check the watch has synced to Garmin Connect, then run Sync now. Missing Personal API metrics can be entered manually if required.',RENPHO:'Open RENPHO and sync your scale, then check Weight and Body fat permissions in Health Connect and tap Sync now.',MyNetDiary:'Log meals in MyNetDiary, allow Nutrition write in Health Connect and Nutrition read here, then sync.',TrainingPeaks:'Refresh the plan calendar and import the latest completed workouts.csv if available.', 'Circuit 17':'No recent Circuit record. Only complete strength when scheduled; no extra session is needed to clear this indicator.'}[r.name];
+  const action=status==='Paused'?'Enable automatic sync in Settings, then Sync now.':status==='Not connected'?'Connect '+(r.prefix==='health'?'Health Connect':'Garmin')+' in Settings. '+sourceAction:status==='Check sync'?'Open connection settings, verify permissions and tap Sync now. '+sourceAction:sourceAction;
+  return {...r,wellness,missingWellness,connected,pull,status,kind:stale||['Not connected','Paused','Check sync','Partial wellness'].includes(status)?'caution':status==='Syncing'?'neutral':'good',message:enabled?native[r.prefix+'Message']||'':null,action};
  });
 }
 function extendedReview(state,activity,end){

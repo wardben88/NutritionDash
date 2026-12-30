@@ -36,12 +36,12 @@ test('full-day agreed profiles switch automatically and are not inflated by logg
  s.nutritionCoach.adaptive=true;s.nutritionCoach.approved=false;assert.equal(compute(s).targets,null);
  const bad=profiles();bad[2].kcal=100;assert.throws(()=>C.validNutritionCoach({...C.defaultNutritionCoach(),profiles:bad}));
 });
-test('weekly adjustment only prioritises extra fuel, never reduces food when loss is slow or rapid',()=>{
+test('weekly protection prompts adequate fuel without relabelling a short training day',()=>{
  const s=plan(seed(),[today+',Run,Easy run,.75,7000,']);s.nutritionCoach={...C.defaultNutritionCoach(),approved:true,profiles:profiles()};
  const base=compute(s);assert.equal(base.tier,1);assert.equal(base.targets.kcal,3100);
- s.renphoWeights=s.renphoWeights.map(w=>({...w,kg:w.date>=day(-7)?88:90}));const p=compute(s);assert.equal(p.review.faster,true);assert.ok(p.targets.kcal>=base.targets.kcal);assert.equal(p.tier,2);
+ s.renphoWeights=s.renphoWeights.map(w=>({...w,kg:w.date>=day(-7)?88:90}));const p=compute(s);assert.equal(p.review.faster,true);assert.ok(p.targets.kcal>=base.targets.kcal);assert.equal(p.tier,1);
  s.nutritionCoach.weekly=false;assert.equal(compute(s).tier,1);
- s.nutritionCoach.weekly=true;assert.equal(compute(s,[],{kind:'caution'}).tier,2);
+ s.nutritionCoach.weekly=true;assert.equal(compute(s,[],{kind:'caution'}).tier,1);
 });
 test('weekly review only includes closed days and complete diary energy; sparse or missing is not zero',()=>{
  const s=seed();s.nutrition=[{date:today,complete:true,kcal:11111},{date:day(-1),complete:false,kcal:1},{date:day(-2),complete:true,kcal:2500}];

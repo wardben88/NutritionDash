@@ -218,3 +218,17 @@ test('V11.2 daily readiness, load and guidance appear across existing routes wit
  b.go('garmin');assert.match(b.main.innerHTML,/Daily readiness/);assert.match(b.main.innerHTML,/Recovery guidance/);assert.match(b.main.innerHTML,/Recovery sync diagnostics/);assert.match(b.main.innerHTML,/No recorded value/);
  assert.equal(b.writes(),0);
 });
+
+test('V11.3 deep coaching views expose specific causes and actions, and profile drafts are not silently saved',()=>{
+ const C=require('../core'),A=require('../coach'),s=C.blank(),d=new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ s.checkIns=[{date:d,sleep:'poor',fatigue:'high',soreness:'none',stress:'low'}];
+ s.garminDays=Array.from({length:28},(_,i)=>({date:C.fromDay(C.day(d)-i),sleepHours:8,restingHr:52,hrv:60}));
+ s.renphoWeights=[{date:d,kg:90,source:'RENPHO · Health Connect',at:d+'T00:00:00Z'}];s.nutritionCoach.smartProfile={enabled:true,age:40,height:180,sex:'male',activity:'mostly-sitting',weight:null};
+ s.planDays=A.parsePlan('WorkoutDay,WorkoutType,Title,PlannedDuration,PlannedDistanceInMeters\n'+d+',Run,Easy run,.8,7000',d,d).days;
+ s.nutrition=[{date:d,kcal:250,carbs:40,protein:5,fat:3,fiber:null,sodium:null,complete:false}];
+ const b=boot(JSON.stringify(s));assert.match(b.main.innerHTML,/Today: poor sleep, high fatigue/);
+ b.go('garmin');for(const phrase of ['Why this appeared','What it means','What to do','When to reassess','Today’s check-in: poor sleep, high fatigue'])assert.ok(b.main.innerHTML.includes(phrase),phrase);
+ b.go('nutrition');assert.match(b.main.innerHTML,/food log is still in progress/);assert.match(b.main.innerHTML,/48-min run/);assert.match(b.main.innerHTML,/Daily target profiles/);
+ b.events.click[0]({target:{closest:()=>({dataset:{nutritionView:'settings'}})}});assert.match(b.main.innerHTML,/four estimates are pre-filled/);assert.match(b.main.innerHTML,/name="p0kcal"[^>]*value="[1-9]\d+"/);assert.match(b.main.innerHTML,/name="p3carbs"[^>]*value="[1-9]\d+"/);assert.equal(b.writes(),0);
+ b.go('training');assert.match(b.main.innerHTML,/When to reassess/);b.go('race');assert.match(b.main.innerHTML,/What to do/);b.go('progress');assert.match(b.main.innerHTML,/Weigh-ins:/);assert.equal(b.writes(),0);
+});

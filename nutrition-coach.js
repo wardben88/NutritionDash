@@ -97,7 +97,7 @@ function dayPlan(state,activity,date,today,recovery,review=weekReview(state,acti
  let tier=d.tier,reason=[];
  if(s.fuelPriority&&tier!=null){
   if((next.tier??-1)>=2||(prev.tier??-1)>=2){tier=Math.max(tier,1);reason.push('Fuel a demanding session nearby in the calendar.')}
-  if(s.weekly&&review.protect){tier=Math.min(3,tier+1);reason.push('Weekly review: prioritise recovery and additional fuelling.')}
+  if(s.weekly&&review.protect)reason.push('Recovery review: keep meals and training fuel adequate. Recovery warnings alone do not change the training-duration category.')
  }
  const weight=P.composition(state,today).averages[0].weight,sp=smartProfile(state);
  const recentWeight=weight.count>=1?weight.value:null,kg=positive(recentWeight)?recentWeight:sp.enabled&&positive(sp.weight)?sp.weight:null;
@@ -115,7 +115,28 @@ function dayPlan(state,activity,date,today,recovery,review=weekReview(state,acti
  const diary=date<=today?(state.nutrition||[]).find(r=>r.date===date)||null:null;
  return {...d,s,tier,reason,ref,kg,weightSource,weightCount:weight.count,targets,smart,smartProfile:sp,sessions:sessions.map(e=>({...e,fuel:during(e)})),diary,next,review};
 }
-const api={LABELS,KEYS,settings,smartProfile,smartGuide,dayLoad,dayPlan,weekReview,during,add};
+// Estimated full-day template examples. These are generated on the device using the
+// saved profile and recent scale record; never active unless the user agrees to them.
+function suggestedProfiles(state,today){
+ const sp=smartProfile(state),weight=P.composition(state,today).averages[0].weight;
+ const kg=positive(weight.value)?weight.value:positive(sp.weight)?sp.weight:null;
+ if(!positive(kg)||!positive(sp.age)||!positive(sp.height)||!['male','female'].includes(sp.sex)||!PAL[sp.activity])return null;
+ const hours=[0,1,2.5,4.5],carbsPerKg=[4,5.5,7,9];
+ let previousFat=0;
+ const profiles=hours.map((h,i)=>{
+  const carbs=round5(kg*carbsPerKg[i]),protein=round5(kg*1.6);
+  const ref={carbs:[carbs,carbs],protein:[protein,protein]};
+  const d={known:true,plan:{strength:[]},groups:h?[{type:'Bike',load:h}]:[]};
+  const guide=smartGuide({...sp,enabled:true},d,kg,ref,kg);
+  const energy=(guide.energy[0]+guide.energy[1])/2;
+  const fat=Math.max(previousFat,round5(Math.max(energy*.2/9,(energy-4*(carbs+protein))/9)));previousFat=fat;
+  const kcal=4*(carbs+protein)+9*fat;
+  return {kcal,protein,carbs,fat};
+ });
+ try{C.validNutritionCoach({...settings(state),profiles,approved:false});}catch(e){return null;}
+ return {profiles,kg,weightSource:positive(weight.value)?'recent RENPHO weight':'saved manual weight',hours};
+}
+const api={suggestedProfiles,LABELS,KEYS,settings,smartProfile,smartGuide,dayLoad,dayPlan,weekReview,during,add};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.NutritionCoach=api;
 })(globalThis);
 
