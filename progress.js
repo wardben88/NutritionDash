@@ -92,38 +92,90 @@ function freshness(state,end){
 }
 // V5.3: read-only, coverage-aware summaries. No new stored schema.
 const finite=v=>typeof v==='number'&&Number.isFinite(v);
-function recovery(days,activity,end){
+// V11.2: describe observed training, not a proprietary physiological load estimate.
+// Complete calendar windows exclude today; missing records and missing TSS remain unknown.
+function trainingLoad(activity,end,state={}){
+ const rows=activity.filter(r=>C.iso(r.date)&&r.date<=end&&finite(r.hours)&&r.hours>0&&r.type!=='Day Off');
+ const strength=new Map();
+ for(const h of state.circuitSessions||[]){
+  if(!finite(h.seconds)||h.seconds<=0||!Array.isArray(h.entries)||!h.entries.some(e=>e.done))continue;
+  if(!Number.isFinite(Date.parse(h.at)))continue;
+  const d=circuitDay(h.at);if(d>end)continue;
+  strength.set(d,(strength.get(d)||0)+h.seconds/3600);
+ }
+ const observed=(from,to)=>{
+  const a=rows.filter(r=>r.date>=from&&r.date<=to),byDay=new Map(),importedStrength=new Map();
+  for(const r of a){
+   byDay.set(r.date,(byDay.get(r.date)||0)+r.hours);
+   if(/^(strength|weights|weight training)$/i.test(r.type))importedStrength.set(r.date,(importedStrength.get(r.date)||0)+r.hours);
+  }
+  // Larger of local / imported strength duration per day, never both.
+  for(const [d,h] of strength)if(d>=from&&d<=to){
+   const extra=Math.max(0,h-(importedStrength.get(d)||0));
+   if(extra>0)byDay.set(d,(byDay.get(d)||0)+extra);
+  }
+  const endurance=a.filter(r=>SPORTS.includes(r.type)),tssRows=endurance.filter(r=>finite(r.tss)&&r.tss>=0);
+  const ints=SPORTS.map(sport=>{
+   const sportRows=endurance.filter(r=>r.type===sport),valid=sportRows.filter(r=>finite(r.intensity)&&r.intensity>0&&r.intensity<=1.2);
+   const hours=valid.reduce((v,w)=>v+w.hours,0);
+   return {sport,recorded:sportRows.length,count:valid.length,value:hours>0?valid.reduce((v,w)=>v+w.intensity*w.hours,0)/hours:null};
+  });
+  return {from,to,hours:byDay.size?[...byDay.values()].reduce((v,h)=>v+h,0):null,
+   days:byDay.size,recorded:a.length,circuitDays:[...strength.keys()].filter(d=>d>=from&&d<=to).length,
+   tss:tssRows.length?tssRows.reduce((v,w)=>v+w.tss,0):null,tssCount:tssRows.length,enduranceCount:endurance.length,
+   completeTss:endurance.length>=2&&tssRows.length===endurance.length,
+   intensity:ints,invalidIf:endurance.filter(r=>finite(r.intensity)&&r.intensity>1.2).length};
+ };
+ const weeks=Array.from({length:4},(_,i)=>observed(C.fromDay(C.day(end)-7*(i+1)),C.fromDay(C.day(end)-7*i-1)));
+ const [current,...prior]=weeks,volumeWeeks=prior.filter(w=>finite(w.hours)&&w.hours>0);
+ const volumeBaseline=volumeWeeks.length>=2?avg(volumeWeeks.map(w=>w.hours)):null;
+ const volumeUsable=current.hours!=null&&volumeBaseline!=null;
+ const tssWeeks=prior.filter(w=>w.completeTss&&w.tss>0);
+ const tssBaseline=tssWeeks.length>=2?avg(tssWeeks.map(w=>w.tss)):null;
+ const tssUsable=current.completeTss&&tssBaseline!=null;
+ const volumeFlag=volumeUsable&&current.hours>=volumeBaseline*1.3&&current.hours-volumeBaseline>=1;
+ const tssFlag=tssUsable&&current.tss>=tssBaseline*1.3&&current.tss-tssBaseline>=30;
+ const kind=volumeFlag||tssFlag?'caution':volumeUsable?'good':'neutral';
+ return {weeks,current,volumeBaseline,volumeWeeks:volumeWeeks.length,volumeUsable,volumeFlag,tssBaseline,tssWeeks:tssWeeks.length,tssUsable,tssFlag,
+  today:observed(end,end),last3:observed(C.fromDay(C.day(end)-3),C.fromDay(C.day(end)-1)),
+  kind,label:kind==='caution'?'Review recorded increase':kind==='good'?'No large recorded increase':'Limited history',
+  reason:volumeFlag||tssFlag?[volumeFlag?'Recorded hours increased by at least 30% and 1 h':null,tssFlag?'Reported endurance TSS increased by at least 30% and 30 points':null].filter(Boolean).join(' · ')+'. Check import coverage and recovery.':volumeUsable?'No large increase in the available recorded comparison. This does not establish safe load or full training coverage.':'At least two earlier weeks with recorded duration are needed for a comparison.'};
+}
+function recovery(days,activity,end,state={}){
  const specs=[
   {key:'sleepHours',label:'Sleep duration',unit:'h',threshold:1,direction:-1,digits:1},
   {key:'restingHr',label:'Resting heart rate',unit:'bpm',threshold:5,direction:1,digits:0},
-  {key:'load',label:'Garmin acute training load',unit:'',threshold:.3,direction:1,digits:0,relative:true}
+  {key:'load',label:'Garmin reported acute load',unit:'',threshold:.3,direction:1,digits:0,relative:true},
+  {key:'hrv',label:'Overnight HRV',unit:'ms',threshold:.15,direction:-1,digits:0,relative:true,minChange:5},
+  // Compare completed days only. Today's latest Body Battery is not comparable with prior end-of-day samples.
+  {key:'battery',label:'Body Battery · completed days',unit:'/100',threshold:15,direction:-1,digits:0,offset:1,supporting:true}
  ];
  const byDate=new Map();
  for(const row of days)if(C.iso(row.date)&&row.date<=end)byDate.set(row.date,{...byDate.get(row.date),...row});
  const unique=[...byDate.values()];
  const signals=specs.map(spec=>{
-  const a=windowRows(unique,end,3).filter(r=>finite(r[spec.key])&&r[spec.key]>0),b=windowRows(unique,end,28,3).filter(r=>finite(r[spec.key])&&r[spec.key]>0);
+  const offset=spec.offset||0,valid=r=>finite(r[spec.key])&&(spec.key==='battery'?r[spec.key]>=0&&r[spec.key]<=100:r[spec.key]>0);
+  const a=windowRows(unique,end,3,offset).filter(valid),b=windowRows(unique,end,28,3+offset).filter(valid);
   const last=latest(a,end),current=a.length?avg(a.map(r=>r[spec.key])):null,baseline=b.length?avg(b.map(r=>r[spec.key])):null;
-  const usable=a.length>=2&&b.length>=7&&last!==null&&age(last,end)<=2&&baseline>0;
-  const delta=usable?current-baseline:null;
-  return {...spec,current,baseline,counts:[a.length,b.length],last,usable,flag:usable&&delta*spec.direction>=(spec.relative?baseline*spec.threshold:spec.threshold)};
+  const usable=a.length>=2&&b.length>=7&&last!==null&&age(last,end)<=2+offset&&baseline>0;
+  const delta=usable?current-baseline:null,cut=Math.max(spec.minChange||0,spec.relative?baseline*spec.threshold:spec.threshold);
+  const changed=usable&&delta*spec.direction>=cut;
+  return {...spec,current,baseline,counts:[a.length,b.length],last,usable,changed,flag:changed&&!spec.supporting};
  });
- // If acute load is absent, show recorded duration, never call it physiological load.
- const load=signals[2];
- if(!load.usable){
-  const rows=activity.filter(r=>C.iso(r.date)&&finite(r.hours)&&r.hours>0&&r.type!=='Day Off');
-  const weekly=[1,8,15,22].map(offset=>windowRows(rows,end,7,offset));
-  const hours=weekly.map(rs=>rs.length?rs.reduce((a,r)=>a+r.hours,0):null);
-  const past=hours.slice(1).filter(finite),current=hours[0],baseline=past.length>=2?avg(past):null;
-  const usable=finite(current)&&finite(baseline)&&baseline>0;
-  signals[2]={key:'duration',label:'Recorded training volume',unit:'h',digits:1,current,baseline,counts:[weekly[0].length,past.length],usable,flag:usable&&current>=baseline*1.3,relative:true,threshold:.3,direction:1};
- }
- const wellness=signals.slice(0,2),flags=signals.filter(s=>s.flag);
- const kind=flags.length?'caution':wellness.every(s=>s.usable)?'good':'neutral';
- const text=kind==='caution'?'Review recent changes':kind==='good'?'Near personal baseline':'More wellness data needed';
+ const load=trainingLoad(activity,end,state);
+ const duration={key:'duration',label:'Recorded training duration',unit:'h',digits:1,current:load.current.hours,baseline:load.volumeBaseline,counts:[load.current.days,load.volumeWeeks],usable:load.volumeUsable,flag:load.volumeFlag,relative:true,threshold:.3,direction:1};
+ if(!signals[2].usable)signals[2]=duration;else signals.push(duration);
+ if(load.tssUsable)signals.push({key:'tss',label:'Reported endurance TSS',unit:'',digits:0,current:load.current.tss,baseline:load.tssBaseline,counts:[load.current.tssCount,load.tssWeeks],usable:true,flag:load.tssFlag,direction:1,relative:true,threshold:.3});
+ const primary=signals.filter(s=>['sleepHours','restingHr','hrv'].includes(s.key)),available=primary.filter(s=>s.usable).length;
+ const flags=signals.filter(s=>s.flag);
+ const battery=signals.find(s=>s.key==='battery'),latestBattery=unique.filter(r=>finite(r.battery)&&r.battery>=0&&r.battery<=100).sort((a,b)=>b.date.localeCompare(a.date))[0]||null;
  const readiness=unique.filter(r=>finite(r.readiness)&&age(r.date,end)<=2).sort((a,b)=>b.date.localeCompare(a.date))[0]||null;
+ // Sleep and RHR are required for a near-baseline label; HRV, if usable, can independently flag review.
+ const kind=flags.length?'caution':battery.changed?'neutral':primary.filter(s=>['sleepHours','restingHr'].includes(s.key)).every(s=>s.usable)?'good':'neutral';
+ const text=kind==='caution'?'Review recovery':kind==='good'?'Near available baseline':battery.changed?'Mixed recovery evidence':'More wellness data needed';
+ const reason=flags.length?flags.map(x=>x.label+(x.direction<0?' below':' above')+' baseline').join(' · ')+(battery.changed?' · Body Battery also lower (context only)':'')+'.':battery.changed?'Completed-day Body Battery is lower than its recorded baseline; sample timing can vary. Check how you feel rather than inferring recovery from this value alone.':kind==='good'?'Available recent sleep and resting pulse'+(primary.find(s=>s.key==='hrv')?.usable?' and HRV':'')+' are near your recorded baseline ('+available+'/3 primary trends). Not clearance to train.':'At least 2 of the last 3 days and 7 earlier readings per primary wellness metric are needed.';
  return {kind,label:text,signals,readiness:readiness?{date:readiness.date,value:readiness.readiness}:null,
-  reason:flags.length?flags.map(x=>x.label+(x.direction<0?' below':' above')+' baseline').join(' · '):kind==='good'?'Recent sleep and resting heart rate are near your recorded baseline.':'At least 2 of the last 3 days and 7 earlier readings per wellness metric are needed.'};
+  reason,available,primaryCount:3,load,battery:latestBattery?{date:latestBattery.date,value:latestBattery.battery}:null,batteryTrend:battery.changed};
 }
 function weeklyReview(tp,activity,weights,end){
  const rows=activity.filter(r=>C.iso(r.date)&&finite(r.hours)&&r.hours>0&&r.type!=='Day Off');
@@ -248,7 +300,7 @@ function advisor(state,activity,end,race,native=null){
  if(!items.length)add(3,'Recorded data is current','Plan and evidence checks have no flagged gaps.','Continue reviewing your training and recovery with your coach.','training');
  return items.sort((a,b)=>a.priority-b.priority);
 }
-const api={composition,syncMonitor,extendedReview,enduranceProgress,advisor,WEIGHT_GOAL,LOSS_RATE,age,latest,effectiveWorkouts,training,weightRecords,weight,overall,freshness,recovery,weeklyReview,bestSessions,raceEvidence,reminders};
+const api={composition,syncMonitor,extendedReview,enduranceProgress,advisor,WEIGHT_GOAL,LOSS_RATE,age,latest,effectiveWorkouts,training,weightRecords,weight,overall,freshness,recovery,trainingLoad,weeklyReview,bestSessions,raceEvidence,reminders};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.Progress=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
 

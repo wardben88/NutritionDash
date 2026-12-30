@@ -937,3 +937,16 @@ nav .nav-utility{color:var(--muted)}
 .v11-status-row .goal-badge{font-size:11px;max-width:150px}
 .v11-status details p{margin:9px 0;line-height:1.45}
 @media(max-width:380px){.v11-status-row{grid-template-columns:minmax(0,1fr) auto;gap:8px}.v11-status-row .goal-badge{justify-self:end;max-width:125px}}
+
+/* V11.2 – shared readiness and training-load evidence, matching existing Studio cards. */
+.v112-load-grid,.v112-recovery-context{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.v112-load-grid>div,.v112-recovery-context>div{border:1px solid var(--border,#d8d5ce);border-radius:13px;padding:12px;min-width:0;display:flex;flex-direction:column;gap:5px}
+.v112-load-grid strong,.v112-recovery-context strong{font-size:clamp(1.15rem,5vw,1.55rem);line-height:1.2;overflow-wrap:anywhere}
+.v112-load-grid small,.v112-recovery-context small{font-size:.78rem;color:var(--muted,#686763);line-height:1.35}
+.v112-load-grid strong small{font-size:.85rem}
+.v112-guidance h4{margin:10px 0 4px;font-size:1.1rem}
+.v112-guidance-link{display:flex!important;width:100%;align-items:center;justify-content:space-between;text-align:left;margin-top:12px;padding:10px 12px!important;gap:10px;border-radius:12px!important;background:transparent!important;color:var(--ink,#242420)!important;border:1px solid var(--border,#d8d5ce)!important}
+.v112-guidance-link span:first-child{min-width:0;display:flex;flex-direction:column;gap:4px}
+.v112-guidance-link small{font-weight:400;color:var(--muted,#686763);white-space:normal;line-height:1.4}
+.v112-load details table{font-size:.83rem}
+@media(max-width:360px){.v112-load-grid,.v112-recovery-context{grid-template-columns:1fr}}

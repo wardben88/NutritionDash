@@ -84,7 +84,7 @@ test('V6 planned today, future calendar, recovery and advice render without writ
  const d=new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const next=C.fromDay(C.day(d)+1);
  s.planDays=A.parsePlan('WorkoutDay,WorkoutType,Title,PlannedDuration,PlannedDistanceInMeters,WorkoutDescription\n'+d+',Bike,Coach prescribed ride,1.5,45000,"Keep steady, easy"\n'+next+',Run,Tomorrow run,1,10000,Easy',d,next).days;
- const app=boot(JSON.stringify(s));assert.match(app.main.innerHTML,/Coach prescribed ride/);app.go('dashboardDetails');assert.match(app.main.innerHTML,/Daily review/);app.go('insights');assert.match(app.main.innerHTML,/Daily performance advisor/);assert.match(app.main.innerHTML,/No current Garmin score/);
+ const app=boot(JSON.stringify(s));assert.match(app.main.innerHTML,/Coach prescribed ride/);app.go('dashboardDetails');assert.match(app.main.innerHTML,/Daily review/);app.go('insights');assert.match(app.main.innerHTML,/Daily performance advisor/);assert.match(app.main.innerHTML,/Dashboard assessment/);
  app.go('plan');assert.match(app.main.innerHTML,/Training calendar/);assert.match(app.main.innerHTML,/Calendar connection &amp; imports/);
  app.go('data');assert.match(app.main.innerHTML,/TrainingPeaks plan/);assert.equal(app.writes(),0);
  assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(state.planDays)',app.context)),s.planDays);
@@ -209,5 +209,12 @@ test('V11 shared overview shows reasons, priority and evidence on all four tabs 
  b.go('training');assert.match(b.main.innerHTML,/Discipline preparation/);
  b.go('nutrition');assert.match(b.main.innerHTML,/Fuelling assessment/);
  b.go('progress');assert.match(b.main.innerHTML,/Weight trajectory/);assert.match(b.main.innerHTML,/Race fuel & heat practice/);assert.match(b.main.innerHTML,/Weekly coaching report/);
+ assert.equal(b.writes(),0);
+});
+
+test('V11.2 daily readiness, load and guidance appear across existing routes with no storage writes',()=>{
+ const b=boot(null);assert.match(b.main.innerHTML,/Daily readiness/);assert.match(b.main.innerHTML,/v112-guidance-link/);
+ b.go('training');assert.match(b.main.innerHTML,/Training load/);assert.match(b.main.innerHTML,/Reported endurance TSS/);assert.match(b.main.innerHTML,/Intensity &amp; four-week evidence/);
+ b.go('garmin');assert.match(b.main.innerHTML,/Daily readiness/);assert.match(b.main.innerHTML,/Recovery guidance/);assert.match(b.main.innerHTML,/Recovery sync diagnostics/);assert.match(b.main.innerHTML,/No recorded value/);
  assert.equal(b.writes(),0);
 });
