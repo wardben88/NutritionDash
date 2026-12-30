@@ -375,13 +375,20 @@ motionQuery?.addEventListener?.('change',applyMotion);
 let appearance='dark';try{const a=localStorage.getItem(THEME_KEY);if(['dark','light','system'].includes(a))appearance=a}catch{}
 const schemeQuery=window.matchMedia?.('(prefers-color-scheme: dark)');
 const darkMode=()=>appearance==='dark'||appearance==='system'&&!!schemeQuery?.matches;
+function paintQuickTheme(dark){
+ const b=document.getElementById?.('quickThemeToggle');if(!b)return;
+ const label=dark?'Switch to light mode':'Switch to dark mode';
+ b.setAttribute('aria-label',label);b.setAttribute('title',label);b.setAttribute('aria-pressed',String(dark));
+ const icon=b.querySelector('.quick-theme-icon');if(icon)icon.textContent=dark?'☾':'☀';
+}
 function applyAppearance(){
- const dark=darkMode();
+ const dark=darkMode();paintQuickTheme(dark);
  if(document.documentElement){document.documentElement.dataset.theme=dark?'dark':'light';document.documentElement.style.colorScheme=dark?'dark':'light'}
  const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute('content',dark?'#09121e':'#e9eef5');
  try{window.AndroidSync?.setAppearance?.(dark)}catch{}
 }
-function changeAppearance(value){if(!['dark','light','system'].includes(value))return;appearance=value;try{localStorage.setItem(THEME_KEY,value)}catch{toast('Appearance could not be saved')}applyAppearance();render()}
+function changeAppearance(value,redraw=true){if(!['dark','light','system'].includes(value))return;appearance=value;try{localStorage.setItem(THEME_KEY,value)}catch{toast('Appearance could not be saved')}applyAppearance();if(redraw)render();else{document.querySelectorAll?.('[data-appearance]').forEach(b=>{const selected=b.dataset.appearance===appearance;b.setAttribute('aria-pressed',String(selected));b.classList.toggle('chosen',selected)});requestAnimationFrame(charts)}}
+document.getElementById?.('quickThemeToggle')?.addEventListener('click',()=>changeAppearance(darkMode()?'light':'dark',false));
 schemeQuery?.addEventListener?.('change',()=>{if(appearance==='system'){applyAppearance();requestAnimationFrame(charts)}});
 function chartColor(color){if(!darkMode())return color;return {'#bd450f':'#ffb377','#23648b':'#7fb7fd','#a66b2b':'#edc078','#7355a0':'#baadf8','#716d80':'#a6b2c2','#756b85':'#c9b7e7','#666761':'#aab6c5','#d9d8d2':'#34414e'}[color]||color}
 function appearanceCard(){return '<section class="card v13-panel"><div class="goal-card-heading"><h3>Appearance</h3><span class="label">Device preference</span></div><div class="v13-theme-choice" role="group" aria-label="Appearance">'+[['dark','Dark'],['light','Light'],['system','System']].map(([k,l])=>'<button type="button" data-appearance="'+k+'" aria-pressed="'+(appearance===k)+'" class="'+(appearance===k?'selected':'')+'">'+l+'</button>').join('')+'</div><label class="preference-row"><span>Motion effects</span><select data-motion aria-label="Motion effects"><option value="system" '+(motion==='system'?'selected':'')+'>Follow system</option><option value="off" '+(motion==='off'?'selected':'')+'>Off</option></select></label></section>'}

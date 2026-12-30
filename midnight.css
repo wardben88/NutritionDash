@@ -164,9 +164,21 @@ nav,:root[data-theme="dark"] nav{
 /* Midnight Flow: readable controls, dot-matrix identity and genuine glyphs. */
 .flow-dot-icon{font:400 26px/1 "Midnight Dots",sans-serif;display:inline-block;letter-spacing:0;flex:none}
 #nav .flow-dot-icon{font-size:25px}
-#nav .nav-label,.header-sync span:not(.flow-dot-icon){font:400 13px/1.2 "Midnight Dots",system-ui,sans-serif;letter-spacing:0}
+#nav .nav-label,.header-sync span:not(.flow-dot-icon){font:600 13px/1.2 system-ui,sans-serif;letter-spacing:0}
 .header-sync .flow-dot-icon{font-size:23px}
-main h2,main h3,.flow-settings-heading{font-family:"Midnight Dots",system-ui,sans-serif;font-weight:400;letter-spacing:0;line-height:1.32}
-main h2{font-size:clamp(19px,4.3vw,26px)}main h3{font-size:clamp(15px,3.5vw,19px)}
+/* Display typography only: regular reading type for cards, guidance and controls. */
+main>h2,main .simple-heading h2,main .nut-header h2{font-family:"Midnight Dots",system-ui,sans-serif;font-weight:400;font-size:clamp(26px,6.8vw,39px);letter-spacing:0;line-height:1.2}
+main h3,.flow-settings-heading{font-family:system-ui,sans-serif}
 .flow-settings-heading{margin:19px 0 8px;font-size:16px;color:var(--muted)}
 .flow-system-button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;min-height:48px}
+
+:root{--quick-theme-border:var(--glass-edge);--quick-theme-bg:var(--glass);--quick-theme-ink:var(--ink);--quick-theme-focus:var(--accent);--quick-theme-shadow:var(--glass-shadow)}
+.dashboard-actions{gap:7px;flex-wrap:nowrap}
+header .header-sync{height:44px;min-height:44px}
+@media(max-width:600px){header .header-sync,:root[data-theme="dark"] header .header-sync{padding:8px;min-width:44px;width:44px;justify-content:center;position:relative}header .header-sync span:not(.flow-dot-icon){display:none}header .header-sync .sync-dot{position:absolute;top:6px;right:5px;margin:0}.dashboard-brand h1{font-size:clamp(17px,4.3vw,22px)}}
+
+/* A round, immediate sun/moon theme switch shared with Family Hub. */
+.quick-theme-toggle{display:inline-flex;align-items:center;justify-content:center;flex:0 0 44px;width:44px;height:44px;min-width:44px;padding:0;border-radius:50%;border:1px solid var(--quick-theme-border);background:var(--quick-theme-bg);color:var(--quick-theme-ink);font:400 24px/1 system-ui,sans-serif;cursor:pointer;box-shadow:var(--quick-theme-shadow,none);box-sizing:border-box}
+.quick-theme-toggle:focus-visible{outline:2px solid var(--quick-theme-focus);outline-offset:3px}
+.quick-theme-icon{font:400 24px/1 system-ui,sans-serif;display:block}
+@media(max-width:380px){.quick-theme-toggle{flex-basis:40px;width:40px;height:40px;min-width:40px}}
