@@ -232,3 +232,17 @@ test('V11.3 deep coaching views expose specific causes and actions, and profile 
  b.events.click[0]({target:{closest:()=>({dataset:{nutritionView:'settings'}})}});assert.match(b.main.innerHTML,/four estimates are pre-filled/);assert.match(b.main.innerHTML,/name="p0kcal"[^>]*value="[1-9]\d+"/);assert.match(b.main.innerHTML,/name="p3carbs"[^>]*value="[1-9]\d+"/);assert.equal(b.writes(),0);
  b.go('training');assert.match(b.main.innerHTML,/When to reassess/);b.go('race');assert.match(b.main.innerHTML,/What to do/);b.go('progress');assert.match(b.main.innerHTML,/Weigh-ins:/);assert.equal(b.writes(),0);
 });
+
+test('V12 focused navigation and session review save without changing imported records',()=>{
+ const C=require('../core'),s=C.blank(),b=boot(JSON.stringify(s)),run=x=>vm.runInContext(x,b.context);
+ const d=run('today()');
+ run("state.workouts.push({date:today(),type:'Bike',title:'Completed ride',hours:1,distance:30000,planned:1,plannedDistance:30000,tss:null,intensity:null,power:150,hr:null})");
+ const before=run('JSON.stringify(state.workouts)');
+ assert.ok(b.main.innerHTML.indexOf('Today’s focus')<b.main.innerHTML.indexOf('Am I on track?'));
+ b.go('quality');assert.match(b.main.innerHTML,/Workout execution/);assert.match(b.main.innerHTML,/How did it go/);
+ run("saveSessionReview({date:today(),sport:'Bike',execution:'as-planned',effort:'moderate',raceSpecific:'on',aero:'comfortable'},structuredClone(state))");
+ assert.equal(run('state.sessionReviews[0].execution'),'as-planned');assert.equal(run('JSON.stringify(state.workouts)'),before);
+ b.go('progress');assert.match(b.main.innerHTML,/Race preparation evidence/);assert.match(b.main.innerHTML,/Coaching data coverage/);
+ b.go('fuel');assert.match(b.main.innerHTML,/Optional sweat estimate/);
+ b.go('nutrition');assert.match(b.main.innerHTML,/Weekly nutrition focus/);
+});
