@@ -5,7 +5,7 @@ test('Midnight CSS is available in PWA and native build, with coherent versions'
   assert.match(html,/style\.css[^>]*><link rel="stylesheet" href="\.\/midnight\.css">/);
   assert.match(read('sw.js'),/midnight\.css/);
   assert.match(android,/"style\.css", "midnight\.css"/);
-  assert.match(android,/versionCode = 131/);assert.match(android,/versionName = "13\.1"/);
+  assert.match(android,/versionCode = 132/);assert.match(android,/versionName = "13\.2"/);
   assert.match(css,/prefers-reduced-motion:reduce/);
   assert.match(css,/data-motion="on"/);
   assert.match(css,/var\(--nav-drop\)/);
@@ -19,3 +19,5 @@ test('dark and light system chrome and local preference keys remain stable',()=>
  assert.match(native,/Color.rgb\(9,18,30\)/);
  assert.match(native,/Color.rgb\(233,238,245\)/);
 });
+
+ test("Midnight Dots display accent",()=>{const css=read("midnight.css");assert.match(css,/@font-face\{font-family:"Midnight Dots"/);assert.match(css,/dashboard-brand h1\{font-family:"Midnight Dots"/);assert.match(css,/simple-count strong\{font-family:"Midnight Dots"/);});
