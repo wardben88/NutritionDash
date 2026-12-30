@@ -68,5 +68,5 @@ test('native reader filters data origin and tags correct nutrition provider; act
  assert.doesNotMatch(native,/com\.cronometer|Cronometer/);
  assert.doesNotMatch(app,/Cronometer|dailysummary/);
  assert.doesNotMatch(js,/Cronometer/);
- assert.match(html,/V12\.0/);
+ assert.match(html,/V13\.0/);
 });

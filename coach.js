@@ -125,13 +125,19 @@ function checkIn(state,end){return (state.checkIns||[]).find(r=>r.date===end)||n
 // V11.3: every coaching alert retains its actual evidence and a next action.
 const coaching=(why,meaning,actions,recheck)=>({why,meaning,actions,recheck});
 const checkFlags=x=>x?[x.sleep==='poor'?'poor sleep':null,x.fatigue==='high'?'high fatigue':x.fatigue==='moderate'?'moderate fatigue':null,x.soreness==='high'?'high soreness':null,x.stress==='high'?'high stress':null,x.pain&&x.pain!=='none'?'new or unusual pain':null,x.illness==='unwell'?'feeling unwell':null,x.energy==='low'?'low energy':null].filter(Boolean):[];
+function activeStatus(state,end){
+ const x=state.activityStatus;if(!x||x.from>end||x.until<end)return null;
+ const label={travel:'Travelling',disrupted:'Schedule disrupted',illness:'Illness',injury:'Injury',returning:'Returning after a break'}[x.mode];
+ return label?{...x,label,health:['illness','injury','returning'].includes(x.mode)}:null;
+}
 function combinedRecovery(state,end,recovery){
  const check=checkIn(state,end),difficult=x=>!!x&&(x.sleep==='poor'||x.fatigue==='high'||x.soreness==='high'||x.stress==='high'||x.pain&&x.pain!=='none'||x.illness==='unwell'||x.energy==='low');
  const concerning=!!check&&checkFlags(check).length>0;
  const recent=(state.checkIns||[]).filter(x=>C.iso(x.date)&&x.date<=end&&C.day(end)-C.day(x.date)<7&&difficult(x)).sort((a,b)=>b.date.localeCompare(a.date));
  const recurring=recent.length>=2&&recent.some(x=>C.day(end)-C.day(x.date)<=2);
- const flagged=concerning||recurring,baseKind=recovery.baseKind||recovery.kind,baseLabel=recovery.baseLabel||recovery.label,baseReason=recovery.baseReason||recovery.reason;
+ const activityStatus=activeStatus(state,end),flagged=concerning||recurring||!!activityStatus?.health,baseKind=recovery.baseKind||recovery.kind,baseLabel=recovery.baseLabel||recovery.label,baseReason=recovery.baseReason||recovery.reason;
  const evidence=[];
+ if(activityStatus)evidence.push('Activity status: '+activityStatus.label+' through '+activityStatus.until+'.');
  if(concerning)evidence.push('Today’s check-in: '+checkFlags(check).join(', ')+'.');
  if(recurring)evidence.push(recent.length+' difficult check-ins in the last 7 days: '+recent.map(x=>x.date.slice(5).split('-').reverse().join('/')+' ('+checkFlags(x).join(', ')+')').join('; ')+'.');
  for(const x of recovery.signals||[])if(x.flag||x.supporting&&x.changed){
@@ -145,6 +151,7 @@ function combinedRecovery(state,end,recovery){
  const keys=new Set((recovery.signals||[]).filter(x=>x.flag).map(x=>x.key));
  const flags=new Set([...(concerning?checkFlags(check):[]),...(recurring?recent.flatMap(checkFlags):[])]);
  if(kind==='caution'){
+  if(activityStatus?.health)actions.push(activityStatus.mode==='returning'?'Review your return with your existing plan and how you feel; do not stack missed sessions.':'Avoid pushing through illness or injury. Rest if unwell and seek appropriate health advice before resuming demanding sessions.');
   if(flags.has('new or unusual pain')||flags.has('feeling unwell'))actions.push('Do not push through new pain or illness. Rest if unwell and seek health advice for persistent or worsening symptoms.');
   actions.push('Before the next demanding session, check how you feel. If unusually tired, sore or unwell, rest or choose a lighter session rather than pushing through.');
   if(flags.has('poor sleep')||keys.has('sleepHours'))actions.push('Protect your sleep tonight and make time to wind down.');
@@ -157,8 +164,8 @@ function combinedRecovery(state,end,recovery){
   actions.push('Keep to the imported plan only if you feel well; missing data is not a reason to increase effort.');
  }else actions.push('If you feel well, follow your planned session and recover afterwards. Do not add effort just because trends look normal.');
  const advice=coaching(reason,flagged&&baseKind==='good'?'Your Garmin trends are near your normal range, but recent self-reported recovery concerns still matter. This is a caution, not a diagnosis.':kind==='caution'?'A change in your recovery evidence is a reason to be cautious, not proof of overtraining.':kind==='neutral'?'The app cannot confidently assess recovery from the available evidence.':'Available measurements have not shown a large adverse change.',actions,kind==='caution'?'Repeat your check-in tomorrow morning, and reassess how you feel before hard exercise.':kind==='neutral'?'Recheck after syncing and your next morning check-in.':'Reassess after training or tomorrow morning.');
- advice.summary=concerning?'Today: '+checkFlags(check).join(', '):recurring?recent.length+' recent check-ins: '+[...flags].join(', '):kind==='caution'?[...keys].map(k=>({sleepHours:'shorter sleep',restingHr:'higher resting HR',hrv:'lower HRV',duration:'more training hours',tss:'higher reported TSS',load:'higher reported load'})[k]||k).join(', '):kind==='neutral'?(recovery.batteryTrend?'Lower completed-day Body Battery; timing may differ':'Wellness history incomplete'):'Near recorded baseline';
- return {...recovery,check,concerning:flagged,recurring,recentChecks:recent,baseKind,baseLabel,baseReason,
+ advice.summary=activityStatus?.health?activityStatus.label+' · review recovery':concerning?'Today: '+checkFlags(check).join(', '):recurring?recent.length+' recent check-ins: '+[...flags].join(', '):kind==='caution'?[...keys].map(k=>({sleepHours:'shorter sleep',restingHr:'higher resting HR',hrv:'lower HRV',duration:'more training hours',tss:'higher reported TSS',load:'higher reported load'})[k]||k).join(', '):kind==='neutral'?(recovery.batteryTrend?'Lower completed-day Body Battery; timing may differ':'Wellness history incomplete'):'Near recorded baseline';
+ return {...recovery,activityStatus,check,concerning:flagged,recurring,recentChecks:recent,baseKind,baseLabel,baseReason,
  kind,label:flagged?'Check recovery first':baseLabel,reason,advice};
 }
 function recoveryGuidance(state,activity,end,recovery){
@@ -451,6 +458,7 @@ function performance(state,activity,end,event,race,recovery,nutrition){
  const execution=sessionExecution(state,activity,end), evidence=preparationEvidence(state,activity,end,phase,execution,practice), integrated=integratedWeek(state,end,execution,evidence,nutrition,r), upcoming=calendar(state,activity,end,C.fromDay(C.day(end)+6),end);
  let preparation;
  if(r.kind==='caution')preparation=status('caution','Recovery needs attention',r.reason);
+ else if(r.activityStatus)preparation=status('neutral','Schedule under review','Activity status: '+r.activityStatus.label+'. Review upcoming sessions; do not make up missed sessions.');
  else if(phase.remaining<0)preparation=status('neutral','Event passed','Review your next event date and recovery.');
  else if(t.kind==='off'||t.kind==='caution')preparation=status('caution','Plan needs review',t.reason);
  else if(t.kind!=='good'||r.kind==='neutral'||ev.kind==='neutral')preparation=status('neutral','Insufficient data',t.kind!=='good'?t.reason:r.kind==='neutral'?r.reason:'Race evidence is incomplete. Review source sessions.');
@@ -467,6 +475,7 @@ function performance(state,activity,end,event,race,recovery,nutrition){
  const trainingLoad=r.load||P.trainingLoad(activity,end,state);trainingLoad.advice=loadAdvice(trainingLoad);
  const priorities=[],add=(title,reason,target)=>priorities.push({title,reason,target});
  if(r.kind==='caution')add('Recovery first',guidance.reason,'garmin');
+ if(r.activityStatus&&!r.activityStatus.health)add('Adjust around '+r.activityStatus.label.toLowerCase(),'Review timing in your existing plan; avoid catching up missed sessions.','schedule');
  if(a.conflict)add('Review schedule',a.reasons[0],'schedule');
  if(!a.today.known||!a.today.entries.length)add('Confirm today’s TrainingPeaks plan','No confirmed session details. Avoid adding unscheduled training.','plan');
  else if(a.today.rest)add('Protect your planned rest','Keep recovery and regular meals a priority.','plan');
@@ -481,7 +490,8 @@ function performance(state,activity,end,event,race,recovery,nutrition){
  if(r.kind==='neutral'&&priorities.length<3)add('Check recovery data',r.advice.actions[0],'garmin');
  if(a.missed&&priorities.length<3)add('Review recent unrecorded sessions',a.missed+' day(s) lack matching duration. Check sync, not catch-up volume.','training');
  let weekly=r.kind==='caution'?{title:'Recovery and consistency',reason:r.advice.actions[0],target:'garmin'}:weakest?{title:weakest.kind==='caution'?weakest.sport+' plan review':'Improve '+weakest.sport.toLowerCase()+' evidence',reason:weakest.advice.actions[0],target:'training'}:phase.active?{title:'Race-week preparation',reason:'Follow the existing taper and confirm logistics and familiar fuelling.',target:'race'}:practice.symptoms.length||!practice.comfortable.length?{title:'Race fuelling practice',reason:'Review tolerance in appropriate planned sessions; use familiar strategies.',target:'fuel'}:{title:'Maintain consistent preparation',reason:'Keep following TrainingPeaks and review recorded recovery and practice.',target:'training'};
- if(r.kind!=='caution'&&t.kind==='good'){
+ if(r.kind!=='caution'&&r.activityStatus)weekly={title:'Protect consistency around '+r.activityStatus.label.toLowerCase(),reason:'Review upcoming TrainingPeaks sessions and available time. No catch-up training.',target:'schedule'};
+ else if(r.kind!=='caution'&&t.kind==='good'){
   if(execution.changed.length)weekly={title:'Review session execution',reason:'Check why recent sessions were changed or shortened. Keep deliberate recovery changes; no catch-up training.',target:'quality'};
   else if(upcoming.filter(d=>d.known).length<7)weekly={title:'Confirm the upcoming plan',reason:'Refresh the next seven days of TrainingPeaks so the coach can review your schedule.',target:'plan'};
   else if(execution.coverage==null||execution.coverage<.5)weekly={title:'Review workout execution',reason:'Log whether completed sessions followed their instructions, not just whether time was recorded.',target:'quality'};
@@ -490,7 +500,7 @@ function performance(state,activity,end,event,race,recovery,nutrition){
  const dataCoverage={past:coverage.known,upcoming:upcoming.filter(d=>d.known).length,reviewed:execution.reviewed.length,recorded:execution.closed.length,diaries:integrated.diaries,weights:integrated.weights,wellness:(r.signals||[]).filter(x=>['sleepHours','restingHr','hrv'].includes(x.key)&&x.usable).length};
  return {execution,evidence,integrated,dataCoverage,t,w,o:preparation,r:race,recovery:r,guidance,trainingLoad,a,ev,details:{...details,legs},fuel,priorities:priorities.slice(0,3),weekly,phase,practice};
 }
-const api={sessionExecution,sweatRate,preparationEvidence,integratedWeek,performance,fuelAssessment,trainingAdvice,weightAdvice,loadAdvice,recoveryGuidance,weightTrajectory,weeklyPerformance,groupStatus,adaptiveDay,forecast,practiceReview,raceWeek,scheduling,coachIntent,checkIn,combinedRecovery,dailyCoach,fuelTotals,readinessByDiscipline,zoneReview,circuitAdvice,historyRows,parsePlan,mergePlan,planFor,calendar,compliance,creditRows,readiness,todayAdvice,coverage,raceRange,sport};
+const api={activeStatus,sessionExecution,sweatRate,preparationEvidence,integratedWeek,performance,fuelAssessment,trainingAdvice,weightAdvice,loadAdvice,recoveryGuidance,weightTrajectory,weeklyPerformance,groupStatus,adaptiveDay,forecast,practiceReview,raceWeek,scheduling,coachIntent,checkIn,combinedRecovery,dailyCoach,fuelTotals,readinessByDiscipline,zoneReview,circuitAdvice,historyRows,parsePlan,mergePlan,planFor,calendar,compliance,creditRows,readiness,todayAdvice,coverage,raceRange,sport};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.Coach=api;
 })(globalThis);
 

@@ -26,6 +26,7 @@ import java.io.ByteArrayOutputStream
 
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
+    private lateinit var rootFrame: FrameLayout
     private lateinit var store: SyncStore
     private lateinit var updater: AppUpdates
     private var loaded=false
@@ -108,12 +109,16 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         store=SyncStore(this)
         updater=AppUpdates(this,scope)
-        window.statusBarColor=Color.rgb(238,237,233)
-        window.navigationBarColor=Color.rgb(238,237,233)
+        val dark = getSharedPreferences("appearance", MODE_PRIVATE).getBoolean("dark", true)
+        val surface = if(dark) Color.rgb(23,26,32) else Color.rgb(233,237,234)
+        window.statusBarColor=surface
+        window.navigationBarColor=surface
+        WindowCompat.getInsetsController(window,window.decorView).apply { isAppearanceLightStatusBars=!dark; isAppearanceLightNavigationBars=!dark }
         WindowCompat.setDecorFitsSystemWindows(window,false)
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.rgb(238,237,233)) }
+        val root = FrameLayout(this).apply { setBackgroundColor(surface) }
+        rootFrame=root
         web=WebView(this)
-        web.setBackgroundColor(Color.rgb(238,237,233))
+        web.setBackgroundColor(surface)
         web.layoutParams=FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT)
         root.setOnApplyWindowInsetsListener { v,insets ->
             val bars=insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
@@ -262,6 +267,15 @@ class MainActivity : ComponentActivity() {
         dialog.show()
     }
     inner class Bridge {
+        @JavascriptInterface fun setAppearance(dark:Boolean)=runOnUiThread {
+            val surface=if(dark) Color.rgb(23,26,32) else Color.rgb(233,237,234)
+            if(::rootFrame.isInitialized)rootFrame.setBackgroundColor(surface)
+            if(::web.isInitialized)web.setBackgroundColor(surface)
+            window.statusBarColor=surface;window.navigationBarColor=surface
+            WindowCompat.getInsetsController(window,window.decorView).apply { isAppearanceLightStatusBars=!dark; isAppearanceLightNavigationBars=!dark }
+            val preferences=getSharedPreferences("appearance",MODE_PRIVATE)
+            if(!preferences.contains("dark")||preferences.getBoolean("dark",true)!=dark)preferences.edit().putBoolean("dark",dark).apply()
+        }
         @JavascriptInterface fun haptic()=runOnUiThread { web.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }
         @JavascriptInterface fun installedAppVersion():String=updater.version()
         @JavascriptInterface fun checkAppUpdates()=runOnUiThread { updater.check() }

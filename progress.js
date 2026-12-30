@@ -302,7 +302,89 @@ function advisor(state,activity,end,race,native=null){
  if(!items.length)add(3,'Recorded data is current','Plan and evidence checks have no flagged gaps.','Continue reviewing your training and recovery with your coach.','training');
  return items.sort((a,b)=>a.priority-b.priority);
 }
-const api={composition,syncMonitor,extendedReview,enduranceProgress,advisor,WEIGHT_GOAL,LOSS_RATE,age,latest,effectiveWorkouts,training,weightRecords,weight,overall,freshness,recovery,trainingLoad,weeklyReview,bestSessions,raceEvidence,reminders};
+// V13: descriptive personal ranges, independent of the readiness assessment.
+const HEALTH_METRICS=[['restingHr','Resting heart rate','bpm',0,true],['hrv','Overnight HRV','ms',0,true],['sleepHours','Sleep duration','h',1,true],['sleepScore','Garmin sleep score','/100',0,true],['battery','Body Battery','/100',0,false],['stress','Average stress','/100',0,false],['runVo2','Running VO₂ max','ml/kg/min',1,false],['bikeVo2','Cycling VO₂ max','ml/kg/min',1,false],['readiness','Garmin training readiness','/100',0,false],['load','Garmin acute load','',0,false],['recovery','Garmin recovery time','h',1,false]];
+function healthMonitor(days,end){
+ const byDate=new Map();
+ for(const r of days)if(C.iso(r.date)&&r.date<=end)byDate.set(r.date,{...byDate.get(r.date),...r});
+ const rows=[...byDate.values()].sort((a,b)=>a.date.localeCompare(b.date));
+ return HEALTH_METRICS.map(([key,label,unit,digits,baseline])=>{
+  const v=r=>finite(r[key])&&r[key]>=0&&(!['restingHr','hrv','sleepHours','runVo2','bikeVo2'].includes(key)||r[key]>0);
+  const all=rows.filter(v),last=all.at(-1)||null;
+  const prior=windowRows(all,end,60,3),recent=windowRows(all,end,3),sorted=prior.map(r=>r[key]).sort((a,b)=>a-b);
+  const quantile=q=>{const at=(sorted.length-1)*q,lo=Math.floor(at),hi=Math.ceil(at);return sorted[lo]+(sorted[hi]-sorted[lo])*(at-lo)};
+  const range=baseline&&prior.length>=14?[quantile(.1),quantile(.9)]:null,current=recent.length>=2?avg(recent.map(x=>x[key])):null;
+  const stale=last&&age(last.date,end)>(['runVo2','bikeVo2'].includes(key)?14:2);
+  let labelStatus=!last?'Not received':stale?'Older reading':!baseline?'Latest recorded':!range||current==null?'Building baseline':current<range[0]-.00001?'Below usual range':current>range[1]+.00001?'Above usual range':'Within usual range';
+  // Range labels are descriptive. Do not colour above/below as health diagnoses.
+  const history=Array.from({length:14},(_,i)=>{const date=C.fromDay(C.day(end)-13+i),r=byDate.get(date);return {date,value:r&&v(r)?r[key]:null}});
+  return {key,label,unit,digits,last,value:last?.[key]??null,range,current,baselineCount:prior.length,recentCount:recent.length,stale,status:labelStatus,history};
+ });
+}
+function sleepReview(days,end,settings={}){
+ const goal=finite(settings.hours)&&settings.hours>=7&&settings.hours<=10?settings.hours:8;
+ const wake=/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(settings.wake||'')?settings.wake:null;
+ const map=new Map();for(const r of days)if(C.iso(r.date)&&r.date<=end&&finite(r.sleepHours)&&r.sleepHours>0&&r.sleepHours<=24)map.set(r.date,r.sleepHours);
+ const history=Array.from({length:7},(_,i)=>{const date=C.fromDay(C.day(end)-6+i);return {date,value:map.get(date)??null}});
+ const values=history.filter(x=>x.value!==null),count=values.length;
+ const mean=count>=5?avg(values.map(x=>x.value)):null,shortfall=count>=5?values.reduce((a,x)=>a+Math.max(0,goal-x.value),0):null;
+ const below=count>=5?values.filter(x=>x.value<goal).length:null;
+ let bedtime=null;
+ if(wake){const [h,m]=wake.split(':').map(Number),mins=(h*60+m-Math.round(goal*60)+1440)%1440;bedtime=String(Math.floor(mins/60)).padStart(2,'0')+':'+String(mins%60).padStart(2,'0')}
+ const action=count<5?'Sync Garmin and build at least five nights of records before judging your weekly pattern.':below>=3?'Several recorded nights were shorter than your chosen goal. Protect a consistent sleep window and review your recovery.':'Keep a consistent bedtime and wake time; review how rested you feel.';
+ return {goal,wake,bedtime,history,count,mean,shortfall,below,latest:map.get(end)??null,action};
+}
+// Long view of recorded training; missing days remain unobserved rather than rest or zero load.
+function cardioTrend(activity,end,state={}){
+ const rows=activity.filter(r=>C.iso(r.date)&&r.date<end&&r.hours>0&&SPORTS.includes(r.type));
+ const weeks=Array.from({length:8},(_,i)=>{
+  const to=C.fromDay(C.day(end)-7*i-1),from=C.fromDay(C.day(to)-6);
+  const a=rows.filter(x=>x.date>=from&&x.date<=to),t=a.filter(x=>finite(x.tss)&&x.tss>=0);
+  return {from,to,hours:a.length?a.reduce((v,x)=>v+x.hours,0):null,days:new Set(a.map(x=>x.date)).size,sessions:a.length,tss:t.length?t.reduce((v,x)=>v+x.tss,0):null,tssCount:t.length,completeTss:a.length>=2&&a.length===t.length};
+ });
+ const recent=weeks[0],prior=weeks.slice(1,5).filter(w=>w.hours!==null),baseline=prior.length>=3?avg(prior.map(w=>w.hours)):null;
+ const tssPrior=weeks.slice(1,5).filter(w=>w.completeTss),tssBaseline=tssPrior.length>=3?avg(tssPrior.map(w=>w.tss)):null;
+ const ratio=recent.hours!==null&&baseline>0?recent.hours/baseline:null,tssRatio=recent.completeTss&&tssBaseline>0?recent.tss/tssBaseline:null;
+ const focus=SPORTS.map(sport=>{
+  const a=windowRows(rows,end,28,1).filter(x=>x.type===sport);
+  const covered=a.filter(x=>Array.from({length:10},(_,i)=>x['hrZone'+(i+1)]).some(v=>finite(v)));
+  const zone=Array.from({length:10},(_,i)=>{let v=covered.filter(x=>finite(x['hrZone'+(i+1)])&&x['hrZone'+(i+1)]>=0);return {zone:i+1,minutes:v.length?v.reduce((t,x)=>t+x['hrZone'+(i+1)],0):null}});
+  const review=(state.sessionReviews||[]).filter(x=>x.sport===sport&&x.date>=C.fromDay(C.day(end)-28)&&x.date<end&&a.some(w=>w.date===x.date)&&['easy','moderate','hard'].includes(x.effort));
+  return {sport,sessions:a.length,covered:covered.length,zone,effort:['easy','moderate','hard'].map(k=>[k,review.filter(x=>x.effort===k).length])};
+ });
+ return {weeks,recent,baseline,baselineWeeks:prior.length,tssBaseline,tssBaselineWeeks:tssPrior.length,ratio,tssRatio,focus};
+}
+function performanceRecords(activity,end){
+ const rows=activity.filter(x=>C.iso(x.date)&&x.date<=end&&x.hours>0&&SPORTS.includes(x.type));
+ const out=bestSessions(rows,end);
+ for(const sport of SPORTS){
+  const valid=rows.filter(x=>x.type===sport&&finite(x.distance)&&x.distance>0&&x.distance/1000/x.hours>=(sport==='Swim'?.5:sport==='Bike'?8:3)&&x.distance/1000/x.hours<=(sport==='Swim'?10:sport==='Bike'?65:25)).map(x=>({date:x.date,title:x.title,value:x.distance/1000,distance:x.distance,hours:x.hours})).sort((a,b)=>b.value-a.value||a.date.localeCompare(b.date));
+  const best=valid[0]||null,prior=best?valid.find(x=>x.date<best.date)||null:null;
+  out.push({sport,label:'Longest recorded '+sport.toLowerCase(),qualifier:'Whole recorded activity',kind:'distance',unit:'km',best,prior,count:valid.length,newBest:!!(best&&prior&&age(best.date,end)<=27&&best.value>prior.value)});
+ }
+ return out;
+}
+function disciplineTrend(activity,end){
+ return SPORTS.map(sport=>{
+  const a=windowRows(activity,end,28,1).filter(x=>x.type===sport&&x.hours>0),b=windowRows(activity,end,28,29).filter(x=>x.type===sport&&x.hours>0);
+  const current=C.performance(a,sport),prior=C.performance(b,sport),key=sport==='Bike'?'power':'pace',count=key+'Count',usable=current[count]>=3&&prior[count]>=3;
+  return {sport,key,current,prior,usable,change:usable&&prior[key]>0?(current[key]/prior[key]-1)*100:null};
+ });
+}
+// General adult male 31-50 reference comparisons only where profile is confirmed;
+// averages are not a clinical deficiency assessment or supplement advice.
+function nutrientReview(state,end){
+ const p=state.nutritionCoach?.smartProfile,eligible=p?.sex==='male'&&finite(p.age)&&p.age>=31&&p.age<=50;
+ const days=windowRows(state.nutrition||[],end,14,1).filter(x=>x.complete===true&&finite(x.kcal)&&x.kcal>0);
+ const defs=[['fiber','Fibre','g',30,'AI','dietary-fibre','Whole grains, fruit, vegetables and legumes'],['calcium','Calcium','mg',1000,'RDI','calcium','Milk, yoghurt or calcium-fortified alternatives'],['iron','Iron','mg',8,'RDI','iron','Beans, lentils, iron-rich meats or fortified foods'],['magnesium','Magnesium','mg',420,'RDI','magnesium','Nuts, seeds, legumes and whole grains']];
+ const items=defs.map(([key,label,unit,reference,type,source,foods])=>{
+  // Missing or zero micronutrient readings may reflect incomplete food composition data.
+  const a=days.filter(x=>finite(x[key])&&x[key]>0),mean=a.length>=10?avg(a.map(x=>x[key])):null;
+  return {key,label,unit,reference:eligible?reference:null,type,source,foods,count:a.length,mean,below:eligible&&mean!==null&&mean<reference};
+ });
+ return {days:days.length,eligible,items};
+}
+const api={healthMonitor,sleepReview,cardioTrend,performanceRecords,disciplineTrend,nutrientReview,composition,syncMonitor,extendedReview,enduranceProgress,advisor,WEIGHT_GOAL,LOSS_RATE,age,latest,effectiveWorkouts,training,weightRecords,weight,overall,freshness,recovery,trainingLoad,weeklyReview,bestSessions,raceEvidence,reminders};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.Progress=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
 

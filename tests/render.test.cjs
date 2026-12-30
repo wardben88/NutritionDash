@@ -246,3 +246,12 @@ test('V12 focused navigation and session review save without changing imported r
  b.go('fuel');assert.match(b.main.innerHTML,/Optional sweat estimate/);
  b.go('nutrition');assert.match(b.main.innerHTML,/Weekly nutrition focus/);
 });
+
+test('V13 health, sleep, cardio and records work without data mutation; appearance local only',async()=>{
+ const b=boot(null);
+ for(const [p,title] of Object.entries({health:'Health monitor',sleep:'Sleep coach',cardio:'Cardio load',records:'Personal records'})){b.go(p);assert.match(b.main.innerHTML,new RegExp(title))}
+ b.go('data');assert.match(b.main.innerHTML,/Motion effects/);assert.match(b.main.innerHTML,/Activity status/);
+ await b.events.click[0]({target:{closest:()=>({dataset:{appearance:'light'}})}});assert.equal(b.extra.get('fitness-dashboard-appearance-v13'),'light');
+ await b.events.change[0]({target:{dataset:{motion:''},value:'off'}});assert.equal(b.extra.get('fitness-dashboard-motion-v13'),'off');assert.equal(b.writes(),0);
+ b.go('overview');assert.match(b.main.innerHTML,/Daily overview/);assert.doesNotMatch(b.main.innerHTML,/aria-valuenow="NaN"/);
+});
