@@ -47,7 +47,6 @@ function backupPanel(){
  const rows=backupRows();return '<section class="card"><h3>Automatic local backups</h3><p class="note">Up to three on-device checkpoints: latest saved data per day, plus manual and before-restore checkpoints. These do not survive clearing app storage. Also export a JSON backup to a separate location.</p>'+(backupIssue?'<p class="status">'+esc(backupIssue)+'</p>':'')+(rows.length?rows.map((r,i)=>'<div class="insight-row"><div><strong>'+esc(date(r.day))+'</strong><small>'+esc(new Date(r.at).toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit'}))+' · '+r.data.workouts.length+' workouts · '+r.data.nutrition.length+' nutrition logs</small></div><button type="button" class="subtle" data-local-restore="'+i+'">Restore</button></div>').join(''):'<p class="note">No automatic checkpoints yet. A checkpoint is created when records are saved.</p>')+'<button type="button" class="subtle" id="localBackupNow">Create checkpoint now</button></section>'
 }
 function table(headers,rows){return rows.length?'<div class="tablewrap"><table><thead><tr>'+headers.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':empty('No records yet')}
-const CIRCUIT_ORIGIN='https://circuit-17-strength.trustworthyion32.chatgpt.site';
 const circuitDate=at=>new Date(at).toLocaleDateString('en-AU',{timeZone:'Australia/Brisbane',day:'numeric',month:'short',year:'numeric'});
 function circuitDuration(seconds){if(!Number.isFinite(seconds))return '—';const m=Math.round(seconds/60);return m>=60?Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m':m+' min'}
 function circuitImportButton(){return '<label class="filebutton circuit-import">Import Circuit CSV<input type="file" id="circuitImport" accept=".csv,text/csv" hidden></label>'}
@@ -74,27 +73,6 @@ function saveCircuitCsv(txt,source){
  if(!save(next))throw Error('Could not save Circuit history');
  toast('Circuit: '+message);return {ok:true,message};
 }
-function listenCircuitSync(){
- // The companion opens this route on a user click. No history is sent in a URL.
- if(location.hash!=='#circuit-sync'||!window.opener)return;
- let finished=false;
- const opener=window.opener;
- const ready=()=>{try{opener.postMessage({type:'circuit17-ready',version:1},CIRCUIT_ORIGIN)}catch{}};
- const timer=setInterval(ready,800);
- const timeout=setTimeout(()=>{clearInterval(timer);window.removeEventListener('message',receive);},15000);
- function receive(e){
-  if(finished||e.origin!==CIRCUIT_ORIGIN||e.source!==opener||e.data?.type!=='circuit17-history'||e.data.version!==1)return;
-  finished=true;clearInterval(timer);clearTimeout(timeout);
-  let reply;
-  try{reply=saveCircuitCsv(e.data.csv,'Circuit 17 sync');go('overview')}catch(err){reply={ok:false,message:err.message};toast('Circuit sync failed: '+err.message)}
-  try{opener.postMessage({type:'circuit17-result',version:1,...reply},CIRCUIT_ORIGIN)}catch{}
-  window.removeEventListener('message',receive);
-  // Remove only our own empty sync fragment.
-  try{history.replaceState(null,'',location.pathname+location.search)}catch{}
- }
- window.addEventListener('message',receive);ready();
-}
-
 // V5: the home answers "am I on track?" before exposing deeper analytics.
 const badge=s=>'<span class="goal-badge '+s.kind+'"><i aria-hidden="true"></i>'+esc(s.label)+'</span>';
 // V11.3: show why, what it means, a short action list and when to check again.
@@ -1164,5 +1142,4 @@ autoBackup(state);
 applyAppearance();applyMotion();
 render();
 window.refreshTrainingCalendar();
-listenCircuitSync();
 
