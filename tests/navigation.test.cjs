@@ -4,7 +4,7 @@ const overlay=fs.readFileSync('android/app/src/main/assets-overlay/android-sync.
 test('primary destinations and utilities are in the mobile navigation',()=>{
  const header=html.match(/<header>.*?<\/header>/s)[0],nav=html.match(/<nav\b.*?<\/nav>/s)[0];
  assert.match(header,/nativeSyncButton/);assert.doesNotMatch(header,/circuit-link/);
- assert.deepEqual([...nav.matchAll(/data-page="([^"]+)"/g)].map(m=>m[1]),['overview','training','nutrition','progress']);
+ assert.deepEqual([...nav.matchAll(/data-page="([^"]+)"/g)].map(m=>m[1]),['overview','training','progress','strength']);
  assert.doesNotMatch(nav,/nativeSyncButton/);
  assert.match(fs.readFileSync("app.js","utf8"),/data-go="strength"/);assert.doesNotMatch(nav,/https:\/\/circuit-17/);
  assert.match(overlay,/btn.hidden=false/);

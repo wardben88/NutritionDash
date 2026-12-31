@@ -3,7 +3,7 @@ const sources=['core.js','garmin.js','progress.js','coach.js','training-calendar
 function boot(seed){
  const events={};const main={innerHTML:'',addEventListener(k,f){(events[k]??=[]).push(f)}},nodes=new Map([['#main',main]]);
  let data=seed,writeCount=0;const extra=new Map();
- const nav=['overview','training','nutrition','body','data'].map(page=>({dataset:{page},classList:{toggle(){}},setAttribute(){}}));
+ const nav=['overview','training','progress','strength'].map(page=>({dataset:{page},classList:{toggle(){}},setAttribute(){}}));
  const fake=()=>({addEventListener(){},classList:{toggle(){}},setAttribute(){}});
  const context=vm.createContext({console,Intl,Date,structuredClone,localStorage:{getItem:k=>k==='fitness-dashboard-v1'?data:extra.get(k)||null,setItem:(k,v)=>{if(k==='fitness-dashboard-v1'){writeCount++;data=v}else extra.set(k,v)},removeItem:k=>extra.delete(k)},document:{
   querySelector:s=>nodes.get(s)||null,querySelectorAll:()=>nav,getElementById:()=>null,addEventListener(){}},
@@ -27,7 +27,7 @@ test('seeded legacy storage produces goal status and existing pages stay readabl
   b.renphoWeights??=[];b.renphoWeights.push({date:d,kg:88+.4*i/7,source:'RENPHO · Health Connect',at:d+'T00:00:00Z'});
   b.workouts.push({date:d,type,title:'Test '+type,hours,planned:hours,distance,plannedDistance:distance,tss:75,intensity:.7,power:null,hr:140});
  }
- const app=boot(JSON.stringify(b));assert.match(app.main.innerHTML,/simple-race[^]*?Insufficient data/);app.go('dashboardDetails');
+ const app=boot(JSON.stringify(b));assert.match(app.main.innerHTML,/v15-readiness[^]*?Insufficient data/);app.go('dashboardDetails');
  assert.match(app.main.innerHTML,/Estimated finish/);app.go('body');assert.match(app.main.innerHTML,/goalWeightChart/);
  for(const p of ['body','training','race','performance','garmin','nutrition','strength','trends','data','overview'])app.go(p);
  assert.equal(app.writes(),0);
@@ -41,7 +41,7 @@ test('V5.8 removes historical scan data on first open and displays only RENPHO',
  b.renphoBodyFat=[{date:day,fat:18.2,at,source}];
  b.scans=[{date:day,kg:88,fat:20,source:'Tanita scan'}];
  const app=boot(JSON.stringify(b));
- app.go('progress');assert.match(app.main.innerHTML,/Body composition/);assert.match(app.main.innerHTML,/18\.2 <small>%/);
+ app.go('progressDetails');assert.match(app.main.innerHTML,/Body composition/);assert.match(app.main.innerHTML,/18\.2 <small>%/);
  app.go('body');assert.match(app.main.innerHTML,/RENPHO · home scale/);assert.match(app.main.innerHTML,/renphoFatChart/);assert.doesNotMatch(app.main.innerHTML,/Tanita|scanForm/);assert.match(app.main.innerHTML,/Estimated lean mass/);assert.equal(app.writes(),1);assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(state.scans)',app.context)),[]);app.go('data');assert.doesNotMatch(app.main.innerHTML,/Tanita|tanitaPhoto/);assert.match(app.main.innerHTML,/Automatic local backups/);const snapshots=JSON.parse(app.extra.get('fitness-dashboard-auto-backups-v1'));assert.equal(snapshots[0].data.scans.length,0);
 });
 test('V5.3 renders compact dashboard insights and detail views without touching storage',()=>{
@@ -49,7 +49,7 @@ test('V5.3 renders compact dashboard insights and detail views without touching 
  for(const text of ['Recovery','data reminders','Daily review','Estimated finish'])assert.ok(b.main.innerHTML.includes(text),text);
  b.go('insights');assert.match(b.main.innerHTML,/Weekly review/);b.go('performance');assert.match(b.main.innerHTML,/Personal bests · recorded sessions/);
  b.go('garmin');assert.match(b.main.innerHTML,/Recovery indicator/);
- b.go('race');assert.match(b.main.innerHTML,/Race estimate confidence/);
+ b.go('raceDetails');assert.match(b.main.innerHTML,/Race estimate confidence/);
  b.go('data');assert.match(b.main.innerHTML,/Smart reminders/);
  assert.equal(b.writes(),0);
 });
@@ -155,7 +155,7 @@ test('V8 coaching surfaces render, preserve V7 records and save new fields witho
  app.go('fuel');assert.match(app.main.innerHTML,/Race fuel & hydration/);
  run("saveV8Form({id:'v8Fuel'},{date:today(),sport:'Bike',hours:'4',gels:'4',mix:'4',water:'3000',capacity:'2250',carbGel:'25',carbMix:'60',sodiumGel:'0',sodiumMix:'1000',tolerance:'comfortable',heat:'on'},structuredClone(state),{value:'save'})");
  assert.equal(run('state.fuelPractices.length'),1);assert.match(app.main.innerHTML,/85 g\/h/);assert.match(app.main.innerHTML,/750 ml/);
- app.go('race');assert.match(app.main.innerHTML,/Discipline readiness/);
+ app.go('raceDetails');assert.match(app.main.innerHTML,/Discipline readiness/);
  app.go('performance');assert.match(app.main.innerHTML,/Smart zone review/);
  app.go('report');assert.match(app.main.innerHTML,/Last completed week/);
  app.go('strength');assert.match(app.main.innerHTML,/Hold progression/);
@@ -163,57 +163,57 @@ test('V8 coaching surfaces render, preserve V7 records and save new fields witho
 });
 test('V9 coach, scheduling, race week and nutrition surfaces render and preserve imported records',()=>{
  const C=require('../core.js'),s=C.blank(),b=boot(JSON.stringify(s)),run=x=>vm.runInContext(x,b.context);
- for(const [p,expected] of Object.entries({coach:'Private offline',schedule:'Training availability',race:'Projected finish range',nutrition:'Nutrition periodisation',fuel:'Race simulation'})){b.go(p);assert.ok(b.main.innerHTML.includes(expected),p);}
+ for(const [p,expected] of Object.entries({coach:'Private offline',schedule:'Training availability',raceDetails:'Projected finish range',nutrition:'Nutrition periodisation',fuel:'Race simulation'})){b.go(p);assert.ok(b.main.innerHTML.includes(expected),p);}
  b.go('coach');run("v9Save({id:'v9Question'},{question:'Ironman forecast'},structuredClone(state))");assert.match(b.main.innerHTML,/Not enough recorded sessions/);
  b.go('schedule');run("v9Save({id:'v9Availability'},{date:today(),minutes:'45'},structuredClone(state))");assert.equal(run('state.availability[0].minutes'),45);
- b.go('race');run("v9Save({id:'v9Checklist'},{kit:'on'},structuredClone(state))");assert.equal(run('state.raceChecklist[0]'),'kit');
+ b.go('raceDetails');run("v9Save({id:'v9Checklist'},{kit:'on'},structuredClone(state))");assert.equal(run('state.raceChecklist[0]'),'kit');
  assert.deepEqual(JSON.parse(run('JSON.stringify(state.workouts)')),s.workouts);
 });
 
 test('V10 simplified views use real inputs, hide analysis and retain navigation',()=>{
- const b=boot(null),run=code=>vm.runInContext(code,b.context);
+ const b=boot(null),run=code=>vm.runInContext(code,b.context);b.go('legacyToday');
  assert.match(b.main.innerHTML,/simple-race[^]*Insufficient data/);
  assert.match(b.main.innerHTML,/No diary for today/);
  assert.match(b.main.innerHTML,/No plan imported for today/);
  assert.doesNotMatch(b.main.innerHTML,/mini-metric card|Estimated finish|race-hero-v7/);
  assert.match(b.main.innerHTML,/<details class="card simple-fold"><summary>Recovery check-in/);
- b.go('training');assert.match(b.main.innerHTML,/Plan duration credited/);assert.match(b.main.innerHTML,/No elapsed plan data/);assert.match(b.main.innerHTML,/data-go="strength"/);
+ b.go('legacyTraining');assert.match(b.main.innerHTML,/Plan duration credited/);assert.match(b.main.innerHTML,/No elapsed plan data/);assert.match(b.main.innerHTML,/data-go="strength"/);
  b.go('nutrition');assert.match(b.main.innerHTML,/No food log/);assert.match(b.main.innerHTML,/simple-fold/);
- b.go('progress');assert.match(b.main.innerHTML,/Aspirational goal/);assert.match(b.main.innerHTML,/12 <small>%/);assert.match(b.main.innerHTML,/82 kg/);
- for(const [page,root] of Object.entries({race:'progress',body:'progress',coach:'overview',fuel:'nutrition',strength:'training',data:'overview'}))assert.equal(run('navPage('+JSON.stringify(page)+')'),root);
+ b.go('progressDetails');assert.match(b.main.innerHTML,/Aspirational goal/);assert.match(b.main.innerHTML,/12 <small>%/);assert.match(b.main.innerHTML,/82 kg/);
+ for(const [page,root] of Object.entries({race:'progress',body:'progress',coach:'overview',fuel:'progress',strength:'strength',data:'overview'}))assert.equal(run('navPage('+JSON.stringify(page)+')'),root);
  assert.equal(b.writes(),0);
 });
 test('V10.1 editable event date, milestones, Garmin diagnostics and back navigation render',()=>{
  const C=require('../core.js'),s=C.blank();s.eventDate='2027-07-01';s.eventMilestones=['fuel'];
  const app=boot(JSON.stringify(s)),run=x=>vm.runInContext(x,app.context);
- assert.match(app.main.innerHTML,/1 JULY 2027/);
+ assert.match(app.main.innerHTML,/1 July 2027/);
  app.go('training');assert.match(app.main.innerHTML,/premium-week/);
  app.go('plan');assert.equal(run('window.dashboardBack()'),true);assert.equal(run('page'),'training');
- app.go('progress');assert.match(app.main.innerHTML,/1\/4 completed/);
+ app.go('progressDetails');assert.match(app.main.innerHTML,/1\/4 completed/);
  app.go('garmin');assert.match(app.main.innerHTML,/Recovery sync diagnostics/);assert.match(app.main.innerHTML,/Not received/);
  app.go('data');assert.match(app.main.innerHTML,/name="eventDate"[^>]*2027-07-01/);
  assert.equal(app.writes(),0);
 });
 test('V10.2 race analysis shortcut and weekly credit dial retain existing evidence labels',()=>{
- const b=boot(null);
+ const b=boot(null);b.go('legacyToday');
  assert.match(b.main.innerHTML,/class="race-open" data-go="race"/);
  assert.match(b.main.innerHTML,/Plan adherence, not a readiness score/);
- b.go('training');
+ b.go('legacyTraining');
  assert.match(b.main.innerHTML,/class="credit-dial" style="--credit:0%" aria-label="Plan duration credit unavailable"/);
  assert.match(b.main.innerHTML,/Plan days known/);
  assert.match(b.main.innerHTML,/Missing records may reflect incomplete imports/);
  assert.equal(b.writes(),0);
 });
 test('V11 shared overview shows reasons, priority and evidence on all four tabs without storage writes',()=>{
- const b=boot(null);assert.match(b.main.innerHTML,/Am I on track\?/);assert.match(b.main.innerHTML,/Today’s focus/);assert.match(b.main.innerHTML,/This week’s focus/);
+ const b=boot(null);b.go('legacyToday');assert.match(b.main.innerHTML,/Am I on track\?/);assert.match(b.main.innerHTML,/Today’s focus/);assert.match(b.main.innerHTML,/This week’s focus/);
  b.go('training');assert.match(b.main.innerHTML,/Discipline preparation/);
  b.go('nutrition');assert.match(b.main.innerHTML,/Fuelling assessment/);
- b.go('progress');assert.match(b.main.innerHTML,/Weight trajectory/);assert.match(b.main.innerHTML,/Race fuel & heat practice/);assert.match(b.main.innerHTML,/Weekly coaching report/);
+ b.go('progressDetails');assert.match(b.main.innerHTML,/Weight trajectory/);assert.match(b.main.innerHTML,/Race fuel & heat practice/);assert.match(b.main.innerHTML,/Weekly coaching report/);
  assert.equal(b.writes(),0);
 });
 
 test('V11.2 daily readiness, load and guidance appear across existing routes with no storage writes',()=>{
- const b=boot(null);assert.match(b.main.innerHTML,/Daily readiness/);assert.match(b.main.innerHTML,/v112-guidance-link/);
+ const b=boot(null);b.go('legacyToday');assert.match(b.main.innerHTML,/Daily readiness/);assert.match(b.main.innerHTML,/v112-guidance-link/);
  b.go('training');assert.match(b.main.innerHTML,/Training load/);assert.match(b.main.innerHTML,/Reported endurance TSS/);assert.match(b.main.innerHTML,/Intensity &amp; four-week evidence/);
  b.go('garmin');assert.match(b.main.innerHTML,/Daily readiness/);assert.match(b.main.innerHTML,/Recovery guidance/);assert.match(b.main.innerHTML,/Recovery sync diagnostics/);assert.match(b.main.innerHTML,/No recorded value/);
  assert.equal(b.writes(),0);
@@ -226,11 +226,11 @@ test('V11.3 deep coaching views expose specific causes and actions, and profile 
  s.renphoWeights=[{date:d,kg:90,source:'RENPHO · Health Connect',at:d+'T00:00:00Z'}];s.nutritionCoach.smartProfile={enabled:true,age:40,height:180,sex:'male',activity:'mostly-sitting',weight:null};
  s.planDays=A.parsePlan('WorkoutDay,WorkoutType,Title,PlannedDuration,PlannedDistanceInMeters\n'+d+',Run,Easy run,.8,7000',d,d).days;
  s.nutrition=[{date:d,kcal:250,carbs:40,protein:5,fat:3,fiber:null,sodium:null,complete:false}];
- const b=boot(JSON.stringify(s));assert.match(b.main.innerHTML,/Today: poor sleep, high fatigue/);
+ const b=boot(JSON.stringify(s));b.go('legacyToday');assert.match(b.main.innerHTML,/Today: poor sleep, high fatigue/);
  b.go('garmin');for(const phrase of ['Why this appeared','What it means','What to do','When to reassess','Today’s check-in: poor sleep, high fatigue'])assert.ok(b.main.innerHTML.includes(phrase),phrase);
  b.go('nutrition');assert.match(b.main.innerHTML,/food log is still in progress/);assert.match(b.main.innerHTML,/48-min run/);assert.match(b.main.innerHTML,/Daily target profiles/);
  b.events.click[0]({target:{closest:()=>({dataset:{nutritionView:'settings'}})}});assert.match(b.main.innerHTML,/four estimates are pre-filled/);assert.match(b.main.innerHTML,/name="p0kcal"[^>]*value="[1-9]\d+"/);assert.match(b.main.innerHTML,/name="p3carbs"[^>]*value="[1-9]\d+"/);assert.equal(b.writes(),0);
- b.go('training');assert.match(b.main.innerHTML,/When to reassess/);b.go('race');assert.match(b.main.innerHTML,/What to do/);b.go('progress');assert.match(b.main.innerHTML,/Weigh-ins:/);assert.equal(b.writes(),0);
+ b.go('legacyTraining');assert.match(b.main.innerHTML,/When to reassess/);b.go('raceDetails');assert.match(b.main.innerHTML,/What to do/);b.go('progressDetails');assert.match(b.main.innerHTML,/Weigh-ins:/);assert.equal(b.writes(),0);
 });
 
 test('V12 focused navigation and session review save without changing imported records',()=>{
@@ -238,11 +238,11 @@ test('V12 focused navigation and session review save without changing imported r
  const d=run('today()');
  run("state.workouts.push({date:today(),type:'Bike',title:'Completed ride',hours:1,distance:30000,planned:1,plannedDistance:30000,tss:null,intensity:null,power:150,hr:null})");
  const before=run('JSON.stringify(state.workouts)');
- assert.ok(b.main.innerHTML.indexOf('Today’s focus')<b.main.innerHTML.indexOf('Am I on track?'));
+ b.go('legacyToday');assert.ok(b.main.innerHTML.indexOf('Today’s focus')<b.main.innerHTML.indexOf('Am I on track?'));
  b.go('quality');assert.match(b.main.innerHTML,/Workout execution/);assert.match(b.main.innerHTML,/How did it go/);
  run("saveSessionReview({date:today(),sport:'Bike',execution:'as-planned',effort:'moderate',raceSpecific:'on',aero:'comfortable'},structuredClone(state))");
  assert.equal(run('state.sessionReviews[0].execution'),'as-planned');assert.equal(run('JSON.stringify(state.workouts)'),before);
- b.go('progress');assert.match(b.main.innerHTML,/Race preparation evidence/);assert.match(b.main.innerHTML,/Coaching data coverage/);
+ b.go('progressDetails');assert.match(b.main.innerHTML,/Race preparation evidence/);assert.match(b.main.innerHTML,/Coaching data coverage/);
  b.go('fuel');assert.match(b.main.innerHTML,/Optional sweat estimate/);
  b.go('nutrition');assert.match(b.main.innerHTML,/Weekly nutrition focus/);
 });
@@ -253,5 +253,5 @@ test('V13 health, sleep, cardio and records work without data mutation; appearan
  b.go('data');assert.match(b.main.innerHTML,/Motion effects/);assert.match(b.main.innerHTML,/Activity status/);
  await b.events.click[0]({target:{closest:()=>({dataset:{appearance:'light'}})}});assert.equal(b.extra.get('fitness-dashboard-appearance-v13'),'light');
  await b.events.change[0]({target:{dataset:{motion:''},value:'off'}});assert.equal(b.extra.get('fitness-dashboard-motion-v13'),'off');assert.equal(b.writes(),0);
- b.go('overview');assert.match(b.main.innerHTML,/Daily overview/);assert.doesNotMatch(b.main.innerHTML,/aria-valuenow="NaN"/);
+ b.go('legacyToday');assert.match(b.main.innerHTML,/Daily overview/);assert.doesNotMatch(b.main.innerHTML,/aria-valuenow="NaN"/);
 });
