@@ -297,3 +297,36 @@ main .simple-heading h2,main .nut-header h2{font-weight:670;letter-spacing:-.045
  :root[data-motion="on"] details[open]>.v13-health-body,:root[data-motion="on"] details[open]>.v12-review-body{animation:midnight-reveal .25s ease-out}
 }
 @keyframes studio-ring-in{from{--ring:0%}}
+
+/* V14.1 · Small, task-driven details. Same motion language in both themes. */
+:root{--micro-ink:#24675e;--micro-success:#37785f;--micro-error:#af4146}
+:root[data-theme="dark"]{--micro-ink:#c9e9e5;--micro-success:#a8e1c8;--micro-error:#ffb8b5}
+/* Status uses a real provider busy flag; a stationary ring remains when motion is off. */
+#nativeSyncButton .sync-dot.busy{background:transparent;border:1.5px solid currentColor;border-right-color:transparent;color:var(--micro-ink);outline:none}
+#nativeSyncButton .sync-dot.good{background:var(--micro-success)}
+#nativeSyncButton .sync-dot.check{background:var(--orange)}
+.studio-inline-loader{width:14px;height:14px;display:inline-block;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-2px;margin-right:7px}
+#toast:not(:empty){border-radius:17px;line-height:1.4;pointer-events:none}
+#toast[data-feedback="success"]:not(:empty),#toast[data-feedback="error"]:not(:empty){padding-left:40px}
+#toast[data-feedback="success"]:not(:empty)::before{content:"";position:absolute;left:18px;top:50%;width:7px;height:12px;border:solid #b8eed8;border-width:0 2px 2px 0;transform:translateY(-63%) rotate(45deg)}
+#toast[data-feedback="error"]:not(:empty)::before{content:"";position:absolute;left:13px;top:50%;width:15px;height:15px;border:2px solid #ffb8b5;border-radius:50%;transform:translateY(-50%);background:linear-gradient(45deg,transparent 44%,#ffb8b5 45% 56%,transparent 57%)}
+.studio-completion-mark{position:relative;display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--studio-mint);color:#24675e;margin-bottom:6px}
+.studio-completion-mark::after{content:"";width:10px;height:18px;border:solid currentColor;border-width:0 3px 3px 0;transform:translateY(-2px) rotate(45deg)}
+/* Avoid extra labels: one clear disclosure indicator for native details controls. */
+.v12-area>summary,.v12-review>summary{grid-template-columns:minmax(0,1fr) auto 12px}
+.v13-health-row>summary{grid-template-columns:minmax(0,1fr) minmax(60px,100px) 12px}
+.v12-area>summary::after,.v12-review>summary::after,.v13-health-row>summary::after{content:"";width:7px;height:7px;justify-self:center;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translateY(-2px)}
+.v12-area[open]>summary::after,.v12-review[open]>summary::after,.v13-health-row[open]>summary::after{transform:rotate(225deg) translateY(-2px)}
+@media(prefers-reduced-motion:no-preference){
+ :root[data-motion="on"] #nativeSyncButton .sync-dot.busy,:root[data-motion="on"] .studio-inline-loader{animation:micro-spin .85s linear infinite}
+ :root[data-motion="on"] nav button.active .flow-icon{animation:micro-select .24s cubic-bezier(.2,.7,.2,1) both}
+ :root[data-motion="on"] .quick-theme-toggle,:root[data-motion="on"] .v13-theme-choice button,:root[data-motion="on"] .studio-brief-footer button{transition:transform .16s ease,background-color .18s ease,border-color .18s ease}
+ :root[data-motion="on"] .quick-theme-toggle:active,:root[data-motion="on"] .v13-theme-choice button:active,:root[data-motion="on"] .studio-brief-footer button:active{transform:scale(.96)}
+ :root[data-motion="on"] .v12-area>summary::after,:root[data-motion="on"] .v12-review>summary::after,:root[data-motion="on"] .v13-health-row>summary::after{transition:transform .19s ease}
+ :root[data-motion="on"] .studio-circuit-confirmed .c17-tap-exercise,:root[data-motion="on"] .studio-circuit-confirmed .c17-tap-target{animation:micro-next .24s cubic-bezier(.2,.7,.2,1) both}
+ :root[data-motion="on"] .studio-completion-mark{animation:micro-confirm .32s cubic-bezier(.2,.8,.3,1.1) both}
+}
+@keyframes micro-spin{to{transform:rotate(360deg)}}
+@keyframes micro-select{from{transform:translateY(2px) scale(.92)}to{transform:translateY(0) scale(1)}}
+@keyframes micro-next{from{opacity:.45;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@keyframes micro-confirm{from{opacity:.4;transform:scale(.82)}to{opacity:1;transform:scale(1)}}

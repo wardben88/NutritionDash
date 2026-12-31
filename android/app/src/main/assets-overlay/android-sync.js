@@ -14,7 +14,7 @@ function syncPanel(){
     '<div class="listline" style="margin-top:12px"><strong>MyNetDiary / RENPHO</strong><span>'+(s.healthConnected?'Permission enabled':'Not connected')+'</span></div><p class="note">'+esc(s.healthMessage||'Connect Health Connect')+'<br>Last successful pull: '+esc(fmt(s.healthLast))+'</p>'+
     '<div class="row"><button id="androidHealthConnect" class="subtle">'+(s.healthConnected?'Manage permissions':'Connect Health Connect')+'</button>'+(s.healthConnected?'<button id="androidHealthDisconnect" class="subtle">Pause</button>':'')+'</div>'+
     '<p class="note">Enable MyNetDiary Nutrition write access and RENPHO weight/body fat sharing in Health Connect. Tap Manage permissions after updating to allow Body fat. Food logs are marked unconfirmed because diary completeness is not shared; confirm finished days in Nutrition.</p>'+
-    '<div class="row" style="margin-top:12px"><label><input id="androidAuto" type="checkbox" '+(s.auto?'checked':'')+'> Background sync</label><button id="androidSyncNow" '+(s.busy?'disabled':'')+'>Sync now</button></div>'+
+    '<div class="row" style="margin-top:12px"><label><input id="androidAuto" type="checkbox" '+(s.auto?'checked':'')+'> Background sync</label><button id="androidSyncNow" aria-busy="'+String(!!s.busy)+'" '+(s.busy?'disabled':'')+'>'+(s.busy?'<span class="studio-inline-loader" aria-hidden="true"></span>Syncing…':'Sync now')+'</button></div>'+
     '<p class="note">Connect your TrainingPeaks calendar under Settings → TrainingPeaks calendar link. Completed workouts still use CSV. Circuit workouts save directly to this app. RENPHO is the body-composition source. New Garmin activities feed the training views and race estimates without duplicating matching TrainingPeaks workouts.</p>';
   container.querySelector('#androidGarminConnect').onclick=()=>AndroidSync.connectGarmin();
   container.querySelector('#androidGarminDisconnect')?.addEventListener('click',()=>AndroidSync.disconnectGarmin());
@@ -78,8 +78,8 @@ window.finishNativeTrainingPeaksImport=function(){
     next.workouts=result.out;
     const message=result.added+' added · '+result.updated+' updated · '+result.duplicates+' skipped · '+parsed.bad+' invalid'+(result.ambiguous?' · '+result.ambiguous+' ambiguous retained':'');
     next.imports.push({name,at:new Date().toISOString(),message});
-    if(save(next))toast('TrainingPeaks: '+message);
-  }catch(e){toast('TrainingPeaks import failed: '+e.message)}
+    if(save(next))toast('TrainingPeaks: '+message,'success');
+  }catch(e){toast('TrainingPeaks import failed: '+e.message,'error')}
   finally { AndroidSync.clearTrainingPeaksCsv(); }
 };
 window.refreshAndroidSync=function(){
@@ -88,10 +88,10 @@ window.refreshAndroidSync=function(){
     syncStatus=s;
     if(!loadError){
       const result=AndroidSyncCore.mergeNative(state,s,today(),C,G);
-      if(result.changed){if(!save(result.next,false))return;syncRender();toast('Automatic sync: dashboard updated');}
+      if(result.changed){if(!save(result.next,false))return;syncRender();toast('Automatic sync: dashboard updated','success');}
     }
     if(status!==lastStatus){lastStatus=status;place();}
-  }catch(e){console.warn('Local sync could not be merged');toast('Automatic sync data could not be validated; existing data kept');}
+  }catch(e){console.warn('Local sync could not be merged');toast('Automatic sync data could not be validated; existing data kept','error');}
 };
 window.refreshAndroidSync();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)window.refreshAndroidSync()});

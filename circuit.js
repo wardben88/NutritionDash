@@ -268,7 +268,7 @@ function view(s,Core,today){
  else if(screen==='detail'&&int(selected,0,2)){const e=cindyExercises[selected];content='<section class="card">'+btn('Exercise library','screen','subtle','library')+'<h2>'+esc(e.n)+'</h2><p class="note">'+esc(e.target)+' · '+esc(e.gear)+'</p>'+guide(e)+progressPanel(s,e)+'</section>'}
  else if(screen==='history')content=muscleBalance(s,today)+history(s);
  else if(screen==='workout')content=workout(s);
- else if(screen==='complete'&&lastSaved){content='<section class="card c17-complete"><h2>Workout saved</h2><div class="goal-primary">'+(lastSaved.mode==='cindy'?esc(scoreText(lastSaved)):lastSaved.entries.filter(e=>e.done).length+' movements done')+'</div><p>'+duration(lastSaved.seconds)+' · saved directly to Fitness Dashboard.</p><div class="c17-actions">'+btn('Workout overview','screen','c17-start','home')+btn('View history','screen','subtle','history')+'</div></section>'+prepPanel('cooldown')}
+ else if(screen==='complete'&&lastSaved){content='<section class="card c17-complete"><span class="studio-completion-mark" aria-hidden="true"></span><h2>Workout saved</h2><div class="goal-primary">'+(lastSaved.mode==='cindy'?esc(scoreText(lastSaved)):lastSaved.entries.filter(e=>e.done).length+' movements done')+'</div><p>'+duration(lastSaved.seconds)+' · saved directly to Fitness Dashboard.</p><div class="c17-actions">'+btn('Workout overview','screen','c17-start','home')+btn('View history','screen','subtle','history')+'</div></section>'+prepPanel('cooldown')}
  else content=home(s,Core,today);
  const running=s.circuitDraft?.plan===4;
  const tabs='<div class="c17-tabs">'+[['Workout','home'],['Exercises','library'],['History','history']].map(([l,p])=>btn(l,'screen',p===screen||(p==='home'&&['workout','complete'].includes(screen))||(p==='library'&&screen==='detail')?'c17-active':'subtle',p)).join('')+'</div>'+(typeof speechSynthesis!=='undefined'&&typeof SpeechSynthesisUtterance!=='undefined'?btn(voice?'Voice cues: on':'Voice cues: off','voice','subtle'):'');
@@ -286,8 +286,8 @@ function bind(host){
   const s=host.state();if(host.blocked()){host.toast('Restore a valid backup first');return false}
   try{const next=action(s,a,arg,Date.now(),host.Core);validateState(next);
    if(!host.save(next,false))return false;
-   if(['start','done','finish'].includes(a))host.haptic?.();
-   if(s.circuitDraft&&!next.circuitDraft&&a!=='discard'){lastSaved=(next.circuitSessions||[]).find(h=>h.at===nowIso(s.circuitDraft.start));screen=lastSaved?'complete':'home';host.toast(lastSaved?'Circuit saved to Fitness Dashboard':'No exercises completed')}
+   if(['start','quick-start','done','finish'].includes(a))host.haptic?.();
+   if(s.circuitDraft&&!next.circuitDraft&&a!=='discard'){lastSaved=(next.circuitSessions||[]).find(h=>h.at===nowIso(s.circuitDraft.start));screen=lastSaved?'complete':'home';host.toast(lastSaved?'Circuit saved to Fitness Dashboard':'No exercises completed',lastSaved?'success':'neutral')}
    return true;
   }catch(e){host.toast(e.message);return false}
  }
@@ -309,7 +309,7 @@ function bind(host){
   if(a==='start'||a==='quick-start'){if(commit(a)){screen='workout';redraw(true)}return}
   if(a==='rep'){if(commit(a,Number(arg)))redraw();return}
   if(a==='use-load'){if(commit('load',arg))redraw();return}
-  if(['done','skip','next','pause','add-rest','side','effort'].includes(a)){if(commit(a,arg))redraw(['done','skip','next'].includes(a));return}
+  if(['done','skip','next','pause','add-rest','side','effort'].includes(a)){if(commit(a,arg)){redraw(['done','skip','next'].includes(a));if(a==='done')root.querySelector('.c17-tap')?.classList?.add('studio-circuit-confirmed')}return}
  });
  root.addEventListener('input',e=>{
   if(!host.active())return;
