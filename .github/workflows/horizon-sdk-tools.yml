@@ -1,0 +1,39 @@
+name: Android SDK build tool bundle
+on:
+  push:
+    branches: [horizon-sdk-tools-90]
+    paths: ['.github/workflows/horizon-sdk-tools.yml']
+permissions:
+  contents: read
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Locate official Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          test -d "$sdk"
+          if [ ! -f "$sdk/platforms/android-35/android.jar" ] || [ ! -x "$sdk/build-tools/35.0.0/aapt2" ]; then
+            sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+          fi
+          mkdir -p bundle/platforms/android-35 bundle/build-tools
+          cp "$sdk/platforms/android-35/android.jar" bundle/platforms/android-35/
+          cp -a "$sdk/build-tools/35.0.0" bundle/build-tools/
+          tar -czf android-platform35.tar.gz -C bundle platforms
+          tar -czf android-buildtools35.tar.gz -C bundle build-tools
+          sha256sum android-platform35.tar.gz android-buildtools35.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-platform35
+          path: android-platform35.tar.gz
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-buildtools35
+          path: android-buildtools35.tar.gz
+          retention-days: 1
+          compression-level: 0
