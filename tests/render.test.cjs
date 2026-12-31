@@ -287,3 +287,27 @@ test('V15.1 swim, bike and run pictograms are distinct and used in sessions, cal
  assert.doesNotMatch(fs.readFileSync('index.html','utf8'),/<h1>Fitness<\/h1>/);
  assert.equal(app.writes(),0);
 });
+
+test('V15.1 Settings has one heading and compact closed groups while preserving every data tool',()=>{
+ const b=boot(null),run=x=>vm.runInContext(x,b.context);b.go('data');const html=b.main.innerHTML;
+ assert.equal((html.match(/<h2>/g)||[]).length,1);
+ assert.match(html,/<h2>Settings &amp; sync<\/h2>/);
+ assert.deepEqual([...html.matchAll(/<details class="card v151-settings-group" data-settings-key="([^"]+)"([^>]*)>/g)].map(m=>[m[1],m[2]]),['connections','goals','appearance','reminders','records','advanced'].map(k=>[k,'']));
+ assert.ok(html.indexOf('id="settingsSyncQuick"')<html.indexOf('id="settingsUpdateMount"'));
+ assert.ok(html.indexOf('id="settingsUpdateMount"')<html.indexOf('data-settings-key="connections"'));
+ for(const id of ['settingsConnectionsMount','syncMonitor','eventSettings','activityStatus','workouts','planImport','circuitImport','backup','restore','localBackupNow','persist','reset','reminderDetails'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
+ for(const target of ['legacyToday','legacyTraining','nutrition','preview','dashboardDetails'])assert.ok(html.includes('data-go="'+target+'"'),target);
+ assert.match(run('v151SettingsGroup("goals","Goals","Details","Content",new Set(["goals"]))'),/data-settings-key="goals" open/);
+ assert.equal(b.writes(),0);
+});
+
+test('V15.1 native sync and update quick actions mount separately from expanded connection setup',()=>{
+ const ui=fs.readFileSync('android/app/src/main/assets-overlay/android-sync.js','utf8');
+ assert.match(ui,/#settingsSyncQuick'\)\?\.append\(syncQuickPanel\(\)\)/);
+ assert.match(ui,/#settingsConnectionsMount'\)\?\.append\(syncPanel\(\)\)/);
+ assert.match(ui,/#settingsUpdateMount'\)\?\.append\(updates\)/);
+ for(const id of ['androidSyncNow','androidGarminConnect','androidHealthConnect','androidAuto','checkAppUpdates','installLocalUpdate'])assert.equal((ui.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
+ assert.match(ui,/AndroidSync.syncNow\(\);if\(window.AndroidSync.refreshCalendar\)/);
+ assert.match(ui,/AndroidSync.checkAppUpdates\(\)/);
+ assert.match(ui,/AndroidSync.chooseUpdateApk\(\)/);
+});
