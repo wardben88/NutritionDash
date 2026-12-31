@@ -255,3 +255,35 @@ test('V13 health, sleep, cardio and records work without data mutation; appearan
  await b.events.change[0]({target:{dataset:{motion:''},value:'off'}});assert.equal(b.extra.get('fitness-dashboard-motion-v13'),'off');assert.equal(b.writes(),0);
  b.go('legacyToday');assert.match(b.main.innerHTML,/Daily overview/);assert.doesNotMatch(b.main.innerHTML,/aria-valuenow="NaN"/);
 });
+
+test('V15.1 wellness without a current Garmin score uses a qualitative mark, never an empty or estimated score',()=>{
+ const C=require('../core'),s=C.blank(),d=new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ s.garminDays=Array.from({length:28},(_,i)=>({date:C.fromDay(C.day(d)-i),sleepHours:8,restingHr:52,hrv:60}));
+ s.garminDays[1].readiness=82;
+ s.checkIns=[{date:d,sleep:'good',fatigue:'low',soreness:'none',stress:'low',pain:'none',illness:'well'}];
+ const app=boot(JSON.stringify(s)),run=x=>vm.runInContext(x,app.context);
+ assert.match(app.main.innerHTML,/3\/3 wellness trends/);
+ assert.match(app.main.innerHTML,/Coach assessment/);
+ assert.match(app.main.innerHTML,/separate Training Readiness score was not returned for today/);
+ assert.doesNotMatch(app.main.innerHTML,/Garmin not reported|class="studio-ring"/);
+ assert.match(run('v151ReadinessMark({readiness:{date:today(),value:0}})'),/Garmin Training Readiness 0 out of 100/);
+ assert.match(run('v151ReadinessMark({readiness:{date:today(),value:82}})'),/--ring:82%/);
+ assert.match(run('v151ReadinessMark({readiness:{date:today(),value:101}})'),/Coach assessment/);
+ s.garminDays[0].readiness=74;const current=boot(JSON.stringify(s));
+ assert.match(current.main.innerHTML,/Garmin Training Readiness 74 out of 100/);
+ assert.doesNotMatch(current.main.innerHTML,/<small>Coach assessment<\/small>/);assert.equal(app.writes(),0);assert.equal(current.writes(),0);
+});
+
+test('V15.1 swim, bike and run pictograms are distinct and used in sessions, calendar, race and preview',()=>{
+ const C=require('../core'),A=require('../coach'),s=C.blank(),d=new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ s.planDays=A.parsePlan('WorkoutDay,WorkoutType,Title,PlannedDuration\n'+['Swim','Bike','Run'].map(t=>d+','+t+',Test '+t+',1').join('\n'),d,d).days;
+ const app=boot(JSON.stringify(s)),run=x=>vm.runInContext(x,app.context);
+ const icons=['Swim','Bike','Run'].map(t=>run('v151SportIcon('+JSON.stringify(t)+')'));assert.equal(new Set(icons).size,3);
+ for(const t of ['swim','bike','run'])assert.match(app.main.innerHTML,RegExp('v151-sport-icon '+t+'" aria-hidden="true"><svg'));
+ assert.doesNotMatch(app.main.innerHTML,/v15-sport-dot/);
+ for(const t of ['Swim','Bike','Run'])assert.match(run('planSession({type:'+JSON.stringify(t)+',title:"Workout",planned:1})'),RegExp('v151-sport-icon '+t.toLowerCase()));
+ app.go('race');for(const t of ['swim','bike','run','transition'])assert.match(app.main.innerHTML,RegExp('v151-sport-icon '+t));
+ app.go('preview');assert.match(app.main.innerHTML,/v151-sport-icon bike/);assert.match(app.main.innerHTML,/Illustrative data only/);
+ assert.doesNotMatch(fs.readFileSync('index.html','utf8'),/<h1>Fitness<\/h1>/);
+ assert.equal(app.writes(),0);
+});
