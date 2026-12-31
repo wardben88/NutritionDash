@@ -6,8 +6,8 @@ android {
         applicationId = "com.averagedadtris.fitness.app"
         minSdk = 34
         targetSdk = 35
-        versionCode = 151
-        versionName = "15.1"
+        versionCode = 152
+        versionName = "15.2"
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }

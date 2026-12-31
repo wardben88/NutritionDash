@@ -6,9 +6,9 @@ const fmt=t=>t?new Date(t).toLocaleString('en-AU',{timeZone:'Australia/Brisbane'
 function syncQuickPanel(){
   const container=document.createElement('section');container.id='androidSyncQuickPanel';container.className='card v151-quick-settings';
   const s=syncStatus;
-  const status=s.busy?'Syncing…':s.auto?'Background sync on':'Background sync paused';
+  const status=v153Status(s.busy?'busy':s.auto?'good':'neutral',s.busy?'Syncing':s.auto?'Enabled':'Paused');
   const sources=(s.garminConnected?'Garmin key saved':'Garmin not connected')+' · '+(s.healthConnected?'Health Connect enabled':'Health Connect not connected');
-  container.innerHTML='<div class="v151-quick-row"><div><h3>Sync</h3><small>'+esc(status)+'</small></div><button id="androidSyncNow" aria-busy="'+String(!!s.busy)+'" '+(s.busy?'disabled':'')+'>'+(s.busy?'<span class="studio-inline-loader" aria-hidden="true"></span>Syncing…':'Sync now')+'</button></div><p class="note">'+esc(sources)+'</p>';
+  container.innerHTML='<div class="v151-quick-row"><div><h3>Background sync</h3>'+status+'</div><button id="androidSyncNow" aria-busy="'+String(!!s.busy)+'" '+(s.busy?'disabled':'')+'>'+(s.busy?'<span class="studio-inline-loader" aria-hidden="true"></span>Syncing…':'Sync now')+'</button></div><p class="note">'+esc(sources)+'</p>';
   container.querySelector('#androidSyncNow').onclick=()=>{AndroidSync.syncNow();if(window.AndroidSync.refreshCalendar)AndroidSync.refreshCalendar();};
   return container;
 }
@@ -16,15 +16,15 @@ function syncPanel(){
   const container=document.createElement('section');
   container.id='androidSyncPanel';container.className='card';
   const s=syncStatus;
-  container.innerHTML='<div class="row"><h3>Garmin &amp; Health Connect</h3><span class="tag '+(s.busy?'warn':'')+'">'+(s.busy?'Syncing…':s.auto?'Enabled':'Paused')+'</span></div>'+
-    '<p>Connect the sources below. Automatic sync is private to this phone and subject to Android battery settings.</p>'+
-    '<div class="listline"><strong>Garmin Connect</strong><span>'+ (s.garminConnected?'Key saved':'Not connected')+'</span></div><p class="note">'+esc(s.garminMessage||'Connect your personal API key')+'<br>Last successful pull: '+esc(fmt(s.garminLast))+'</p>'+
-    '<div class="row"><button id="androidGarminConnect" class="subtle">'+(s.garminConnected?'Replace key':'Connect Garmin')+'</button>'+(s.garminConnected?'<button id="androidGarminDisconnect" class="subtle">Disconnect</button>':'')+'</div>'+
-    '<div class="listline" style="margin-top:12px"><strong>MyNetDiary / RENPHO</strong><span>'+(s.healthConnected?'Permission enabled':'Not connected')+'</span></div><p class="note">'+esc(s.healthMessage||'Connect Health Connect')+'<br>Last successful pull: '+esc(fmt(s.healthLast))+'</p>'+
-    '<div class="row"><button id="androidHealthConnect" class="subtle">'+(s.healthConnected?'Manage permissions':'Connect Health Connect')+'</button>'+(s.healthConnected?'<button id="androidHealthDisconnect" class="subtle">Pause</button>':'')+'</div>'+
-    '<p class="note">Enable MyNetDiary Nutrition write access and RENPHO weight/body fat sharing in Health Connect. Tap Manage permissions after updating to allow Body fat. Food logs are marked unconfirmed because diary completeness is not shared; confirm finished days in Nutrition.</p>'+
-    '<label class="preference-row"><span>Background sync</span><input id="androidAuto" type="checkbox" '+(s.auto?'checked':'')+'></label>'+
-    '<p class="note">Connect your TrainingPeaks calendar under Settings → Manage connections. Completed workouts still use CSV. Circuit workouts save directly to this app. RENPHO is the body-composition source. New Garmin activities feed the training views and race estimates without duplicating matching TrainingPeaks workouts.</p>';
+  const garminError=s.garminConnected&&/error|failed|unavailable|no values returned/i.test(s.garminMessage||'');
+  const healthError=s.healthConnected&&/error|failed|unavailable/i.test(s.healthMessage||'');
+  container.innerHTML='<div class="goal-card-heading"><h3>Garmin Connect</h3>'+v153Status(garminError?'caution':s.garminConnected&&s.garminLast?'good':'neutral',garminError?'Needs attention':s.garminConnected?s.garminLast?'Connected':'Key saved':'Not connected')+'</div>'+
+    '<p class="note">'+esc(s.garminMessage||'Connect your personal API key')+'<br>Last successful pull: '+esc(fmt(s.garminLast))+'</p>'+
+    '<div class="c17-actions"><button id="androidGarminConnect" class="subtle">'+(s.garminConnected?'Replace key':'Connect Garmin')+'</button>'+(s.garminConnected?'<button id="androidGarminDisconnect" class="subtle">Disconnect</button>':'')+'</div>'+
+    '<div class="goal-card-heading v153-provider"><h3>Health Connect</h3>'+v153Status(healthError?'caution':s.healthConnected?'good':'neutral',healthError?'Needs attention':s.healthConnected?'Enabled':'Not connected')+'</div><p class="note">MyNetDiary &amp; RENPHO · '+esc(s.healthMessage||'Connect Health Connect')+'<br>Last successful pull: '+esc(fmt(s.healthLast))+'</p>'+
+    '<div class="c17-actions"><button id="androidHealthConnect" class="subtle">'+(s.healthConnected?'Manage permissions':'Connect Health Connect')+'</button>'+(s.healthConnected?'<button id="androidHealthDisconnect" class="subtle">Pause</button>':'')+'</div>'+
+    '<p class="note">Allow MyNetDiary to write nutrition and RENPHO to write weight/body fat in Health Connect; grant this app read access.</p>'+
+    '<label class="preference-row"><span>Background sync</span><input id="androidAuto" type="checkbox" '+(s.auto?'checked':'')+'></label>';
   container.querySelector('#androidGarminConnect').onclick=()=>AndroidSync.connectGarmin();
   container.querySelector('#androidGarminDisconnect')?.addEventListener('click',()=>AndroidSync.disconnectGarmin());
   container.querySelector('#androidHealthConnect').onclick=()=>AndroidSync.connectHealth();
@@ -42,13 +42,14 @@ function updatePanel(){
   return section;
 }
 function place(){
+  const localUpdateOpen=!!document.querySelector('#appUpdatesPanel details')?.open;
   document.querySelector('#androidSyncQuickPanel')?.remove();
   document.querySelector('#androidSyncPanel')?.remove();
   document.querySelector('#appUpdatesPanel')?.remove();
   if(page==='data') {
     main.querySelector('#settingsSyncQuick')?.append(syncQuickPanel());
     main.querySelector('#settingsConnectionsMount')?.append(syncPanel());
-    const updates=updatePanel();if(updates)main.querySelector('#settingsUpdateMount')?.append(updates);
+    const updates=updatePanel();if(updates){updates.querySelector('details').open=localUpdateOpen;main.querySelector('#settingsUpdateMount')?.append(updates);}
     const label=main.querySelector('#workouts')?.closest('label');
     if(label){
       const native=document.createElement('button');

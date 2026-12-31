@@ -7,7 +7,7 @@ const labels={good:'On track',caution:'Needs attention',off:'Off track',neutral:
 const status=(kind,reason)=>({kind,label:labels[kind],reason});
 const age=(day,end)=>day&&C.iso(day)&&day<=end?C.day(end)-C.day(day):null;
 const latest=(rows,end)=>rows.filter(r=>C.iso(r.date)&&r.date<=end).reduce((v,r)=>!v||r.date>v?r.date:v,null);
-const windowRows=(rows,end,days,offset=0)=>rows.filter(r=>C.iso(r.date)&&C.day(r.date)<=C.day(end)-offset&&C.day(r.date)>C.day(end)-offset-days);
+const windowRows=(rows,end,days,offset=0)=>{const last=C.fromDay(C.day(end)-offset),first=C.fromDay(C.day(end)-offset-days+1);return rows.filter(r=>r.date>=first&&r.date<=last&&C.iso(r.date))};
 const avg=xs=>xs.reduce((s,x)=>s+x,0)/xs.length;
 function planStatus(plan,fresh,minSessions=3){
  if(!fresh)return status('neutral','Training records are missing or older than 7 days.');
@@ -242,12 +242,13 @@ function composition(state,end){
  const weights=weightRecords(state).filter(r=>r.date<=end),fats=(state.renphoBodyFat||[]).filter(r=>r.source==='RENPHO · Health Connect'&&C.iso(r.date)&&r.date<=end&&finite(r.fat)&&r.fat>0&&r.fat<100).slice().sort((a,b)=>a.date.localeCompare(b.date));
  const byDay=new Map(weights.map(r=>[r.date,r.kg]));
  const paired=fats.filter(r=>byDay.has(r.date)).map(r=>({date:r.date,kg:byDay.get(r.date),fat:r.fat,fatMass:byDay.get(r.date)*r.fat/100,leanMass:byDay.get(r.date)*(1-r.fat/100)}));
- const roll=(rows,key,days)=>rows.map(r=>{const range=windowRows(rows,r.date,days);return {date:r.date,[key]:avg(range.map(x=>x[key])),count:range.length}});
+ const roll=(rows,key,days)=>{let left=0,right=0;return rows.map(r=>{const first=C.fromDay(C.day(r.date)-days+1);while(left<rows.length&&rows[left].date<first)left++;while(right<rows.length&&rows[right].date<=r.date)right++;const range=rows.slice(left,right);return {date:r.date,[key]:avg(range.map(x=>x[key])),count:range.length}})};
  const mean=(rows,key,days)=>{const range=windowRows(rows,end,days);return {value:range.length?avg(range.map(x=>x[key])):null,count:range.length}};
  return {weights,fats,paired,latestWeight:weights.at(-1)||null,latestFat:fats.at(-1)||null,latestPair:paired.at(-1)||null,
   averages:[7,28].map(days=>({days,weight:mean(weights,'kg',days),fat:mean(fats,'fat',days)})),weightRoll:roll(weights,'kg',7),fatRoll:roll(fats,'fat',7)};
 }
-function circuitDay(at){const parts=new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(at));return ['year','month','day'].map(k=>parts.find(p=>p.type===k).value).join('-')}
+const circuitDayFormat=new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'});
+function circuitDay(at){const parts=circuitDayFormat.formatToParts(new Date(at));return ['year','month','day'].map(k=>parts.find(p=>p.type===k).value).join('-')}
 function syncMonitor(state,end,native=null,now=Date.now()){
  const latestImport=re=>[...(state.imports||[])].filter(x=>re.test(x.name)&&Number.isFinite(Date.parse(x.at))).sort((a,b)=>b.at.localeCompare(a.at))[0]?.at||null;
  const rows=[

@@ -32,7 +32,7 @@ test('observed practice pace uses reviewed activity and a matching plan, never u
  const rows=[workout(day(-1),'Bike',2,60000,150),workout(day(-2),'Bike',2,64000,160),workout(day(-3),'Run',1,10000)];
  const s=plan(C.blank(),rows);s.sessionReviews=[review(day(-1),'Bike',{aero:'comfortable'}),review(day(-2),'Bike',{aero:'comfortable'}),review(day(-3),'Run',{brick:true})];
  const evidence=A.preparationEvidence(s,rows,end,{remaining:40},A.sessionExecution(s,rows,end),A.practiceReview(s,end));
- const bike=evidence.areas.find(x=>x.title==='Bike');assert.equal(bike.count,2);assert.deepEqual(bike.power,[150,160]);assert.equal(bike.pace[0],112.5);assert.equal(bike.kind,'neutral');assert.equal(evidence.areas.find(x=>x.title==='Bike → run').kind,'neutral');
+ const bike=evidence.areas.find(x=>x.title==='Bike');assert.equal(bike.count,2);assert.deepEqual(bike.power,[150,160]);assert.equal(bike.pace[0],112.5);assert.equal(bike.kind,'good');assert.equal(bike.label,'Distance evidence recorded');assert.equal(evidence.areas.find(x=>x.title==='Bike → run').kind,'neutral');
  assert.equal(A.preparationEvidence(s,[...rows,workout(day(-1),'Bike',1,30000)],end,{remaining:40},null,A.practiceReview(s,end)).areas.find(x=>x.title==='Bike').pace,null);
 });
 test('weekly nutrition does not infer a deficit from partial data; new reviews survive backup',()=>{
@@ -46,4 +46,12 @@ test('native merge preserves session reviews and expanded check-ins',()=>{
  s.checkIns=[{date:end,sleep:'good',fatigue:'low',soreness:'none',stress:'low',energy:'normal'}];
  const synced=S.mergeNative(s,{garmin:{fetchedAt:end+'T05:00:00Z',activities:[],days:[{date:end,restingHr:51}]}},end,C,G);
  assert.deepEqual(synced.next.sessionReviews,s.sessionReviews);assert.deepEqual(synced.next.checkIns,s.checkIns);
+});
+test('V15.2 no manual execution-review target or dependency on missing review coverage',()=>{
+ const rows=Array.from({length:28},(_,i)=>{const type=['Swim','Bike','Run'][i%3];return workout(day(-i-1),type,2,type==='Swim'?3000:type==='Bike'?72000:18000)});
+ const s=plan(C.blank(),rows),r=G.race(rows,[],end,C.raceGoals()),baseline=P.recovery(wellness,rows,end,s);
+ const q=A.performance(s,rows,end,day(160),r,baseline,null);
+ assert.equal(q.execution.reviewed.length,0);assert.ok(q.evidence.areas.slice(0,3).every(x=>x.kind==='good'&&x.label==='Distance evidence recorded'));
+ assert.ok([q.weekly,...q.priorities,...q.evidence.areas].every(x=>x.target!=='quality'));
+ assert.doesNotMatch(q.weekly.title,/execution/i);assert.equal(s.sessionReviews,undefined);
 });

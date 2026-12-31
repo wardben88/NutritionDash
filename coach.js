@@ -46,9 +46,12 @@ function planFor(state,date){
 function calendar(state,activity,start,end,today){
  const rows=activity.filter(w=>w.date<=today&&w.hours>0&&sport(w.type)!=='Day Off');
  const byDate=new Map();for(const r of rows){if(!byDate.has(r.date))byDate.set(r.date,[]);byDate.get(r.date).push(r)}
+ const circuits=new Map(),plans=new Map(),snapshots=new Map((state.planDays||[]).map(d=>[d.date,d]));
+ for(const h of state.circuitSessions||[]){if(!h.entries.some(e=>e.done))continue;const d=localDay(h.at);if(d<start||d>end||d>today)continue;if(!circuits.has(d))circuits.set(d,[]);circuits.get(d).push(h)}
+ for(const w of state.workouts){if(w.date<start||w.date>end||snapshots.has(w.date)||!isPlan(w))continue;if(!plans.has(w.date))plans.set(w.date,[]);plans.get(w.date).push({type:sport(w.type),title:w.title||sport(w.type),planned:w.planned,plannedDistance:w.plannedDistance,description:w.description||'',coachComments:w.coachComments||''})}
  return dayRange(start,end).map(date=>{
-  const p=planFor(state,date),completed=byDate.get(date)||[];
-  const strength=(state.circuitSessions||[]).filter(h=>localDay(h.at)===date&&date<=today&&h.entries.some(e=>e.done));
+  const snap=snapshots.get(date),entries=plans.get(date)||[],p=snap?{date,known:true,source:snap.source,at:snap.at,entries:snap.entries}:{date,known:entries.length>0,source:entries.length?'TrainingPeaks workouts CSV':null,at:null,entries},completed=byDate.get(date)||[];
+  const strength=circuits.get(date)||[];
   const circuitHours=sum(strength,'seconds')/3600;
   const types=[...new Set([...p.entries.map(e=>sport(e.type)),...completed.map(e=>sport(e.type)),...(circuitHours>0?['Strength']:[])])].filter(t=>t!=='Day Off');
   const groups=types.map(type=>{
@@ -60,7 +63,8 @@ function calendar(state,activity,start,end,today){
   return {...p,groups,completed,strength,rest:p.entries.some(e=>sport(e.type)==='Day Off')&&!p.entries.some(e=>sport(e.type)!=='Day Off'),hours:sum(p.entries,'planned')||null,hasFuture:date>today};
  });
 }
-function localDay(at){const parts=new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(at));return ['year','month','day'].map(k=>parts.find(p=>p.type===k).value).join('-')}
+const circuitDayFormat=new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'});
+function localDay(at){const parts=circuitDayFormat.formatToParts(new Date(at));return ['year','month','day'].map(k=>parts.find(p=>p.type===k).value).join('-')}
 function compliance(state,activity,start,end,today){
  const days=calendar(state,activity,start,end,today),elapsed=days.filter(d=>d.date<today);
  const groups=elapsed.flatMap(d=>d.groups),goal=sum(groups,'goal'),credited=sum(groups,'credit');
@@ -412,16 +416,18 @@ function preparationEvidence(state,activity,end,phase,execution,practice){
   const tagged=confirmed.filter(q=>q.sport===type&&q.raceSpecific), samples=tagged.flatMap(q=>{const a=recorded(q.date,type);return a.length===1&&a[0].distance>0&&a[0].distance/1000/a[0].hours>=(type==='Swim'?.5:type==='Bike'?8:3)&&a[0].distance/1000/a[0].hours<=(type==='Swim'?10:type==='Bike'?65:25)?[a[0]]:[];});
   const pace=samples.map(w=>w.hours*3600/w.distance*(type==='Swim'?100:1000)).filter(v=>v>0&&finite(v));
   const power=samples.filter(w=>w.power>0).map(w=>w.power);
-  const detail=type==='Swim'?confirmed.some(q=>q.sport===type&&q.openWater):type==='Bike'?tagged.some(q=>q.aero==='comfortable'):tagged.length>0;
-  const good=actual.length>=2&&!!z.benchmark&&!z.stale&&!z.test&&confirmed.some(q=>q.sport===type)&&(phase.remaining>84||detail&&samples.length>=2);
-  const action=!actual.length?'Sync recorded '+type.toLowerCase()+' sessions.':!z.benchmark||z.stale||z.test?z.action:!confirmed.some(q=>q.sport===type)?'Review a completed '+type.toLowerCase()+' session.':phase.remaining<=84&&!detail?type==='Swim'?'When scheduled, record safe supervised open-water practice.':type==='Bike'?'Review aero comfort in planned rides.':'Record race-specific run practice when scheduled.':phase.remaining<=84&&samples.length<2?'Log race-effort practice with recorded distance in planned sessions.':'Continue the existing plan.';
-  return {title:type,kind:good?'good':'neutral',label:good?'Evidence recorded':'Build evidence',reason:actual.length+' activities · '+tagged.length+' race-practice reviews · '+(z.benchmark?z.label+' '+z.benchmark.date:'no '+z.label+' reference'),action,target:(!z.benchmark||z.stale||z.test)?'performance':'quality',pace:pace.length>=2?[Math.min(...pace),Math.max(...pace)]:null,power:power.length>=2?[Math.min(...power),Math.max(...power)]:null,count:samples.length};
+  const distanceSessions=actual.filter(w=>w.distance>0&&w.distance/1000/w.hours>=(type==='Swim'?.5:type==='Bike'?8:3)&&w.distance/1000/w.hours<=(type==='Swim'?10:type==='Bike'?65:25));
+  const good=distanceSessions.length>=2;
+  const action=good?'Continue the existing plan. Recorded pace and distance do not verify every interval or race-day readiness.':!actual.length?'Sync recorded '+type.toLowerCase()+' sessions.':'Check the recorded distances and durations of planned '+type.toLowerCase()+' sessions. More comparable records are needed, not extra workouts.';
+  return {title:type,kind:good?'good':'neutral',label:good?'Distance evidence recorded':'Build evidence',reason:actual.length+' activities · '+distanceSessions.length+' with usable distance and duration'+(z.benchmark?' · '+z.label+' '+z.benchmark.date:'')+(tagged.length?' · '+tagged.length+' historical race-practice records':''),action,target:good?'performance':'trainingHistory',pace:pace.length>=2?[Math.min(...pace),Math.max(...pace)]:null,power:power.length>=2?[Math.min(...power),Math.max(...power)]:null,count:samples.length};
  });
  const bricks=confirmed.filter(q=>q.sport==='Run'&&q.brick&&recorded(q.date,'Bike').length);
  const fuel=practice.comfortable.filter(q=>['Bike','Brick'].includes(q.sport)),runFuel=practice.comfortable.filter(q=>['Run','Brick'].includes(q.sport));
  const heat=practice.heat, measured=heat.filter(x=>sweatRate(x)!==null);
  const area=(title,good,reason,action,target)=>({title,kind:good?'good':'neutral',label:good?'Evidence recorded':'Build evidence',reason,action,target});
- areas.push(area('Bike → run',bricks.length>0,bricks.length+' confirmed same-day brick reviews','Log how the run felt after a planned bike-to-run session.','quality'));
+ const sameDay=Array.from(new Set(activity.filter(w=>w.hours>0&&sport(w.type)==='Bike'&&w.date<=end&&C.day(w.date)>=start).map(w=>w.date))).filter(d=>recorded(d,'Run').length);
+ const labelledBrick=sameDay.some(d=>recorded(d,'Bike').concat(recorded(d,'Run')).some(w=>/\bbrick\b/i.test(w.title||'')));
+ areas.push(area('Bike → run',bricks.length>0||labelledBrick,(bricks.length?bricks.length+' historical confirmed brick records · ':'')+sameDay.length+' same-day bike and run dates'+(labelledBrick?' · brick-labelled activity':'')+' (order and transition not verified)','Follow your planned brick sessions; same-day records alone do not verify a brick or race readiness.','trainingHistory'));
  areas.push(area('Race fuelling',fuel.length>0&&runFuel.length>0&&!practice.symptoms.some(x=>C.day(end)-C.day(x.date)<=14),fuel.length+' comfortable bike / brick logs · '+runFuel.length+' run / brick logs',practice.symptoms.length?'Review recorded gut symptoms before changing fuel.':'Log familiar race fuel and tolerance during planned practices.','fuel'));
  areas.push(area('Heat & hydration',heat.length>=2,heat.length+' warm / humid practice logs · '+measured.length+' sweat estimates','Record conditions and tolerance on suitable planned sessions; avoid extra heat exposure.','fuel'));
  const required=phase.remaining>84?areas.slice(0,3):areas;
@@ -462,16 +468,16 @@ function performance(state,activity,end,event,race,recovery,nutrition){
  else if(phase.remaining<0)preparation=status('neutral','Event passed','Review your next event date and recovery.');
  else if(t.kind==='off'||t.kind==='caution')preparation=status('caution','Plan needs review',t.reason);
  else if(t.kind!=='good'||r.kind==='neutral'||ev.kind==='neutral')preparation=status('neutral','Insufficient data',t.kind!=='good'?t.reason:r.kind==='neutral'?r.reason:'Race evidence is incomplete. Review source sessions.');
- else if(execution.changed.length)preparation=status('caution','Review session execution','Recent completed activities were modified, stopped or differed from planned duration/distance. Review the reasons; do not make up sessions.');
+ else if(execution.changed.length)preparation=status('caution','Review recorded training','Recent recorded activities differed from the plan or had a historical adjustment. Check the calendar; do not make up sessions.');
  else if(ev.kind==='caution')preparation=status('neutral','Limited race evidence',ev.label+'. Plan duration alone does not establish race readiness.');
- else if(!evidence.complete||execution.coverage==null||execution.coverage<.5||upcoming.filter(d=>d.known).length<7)preparation=status('neutral','Building race evidence','Duration credit alone is insufficient. '+(evidence.next?.action||'Review recorded sessions and upcoming plan coverage.'));
- else preparation=status('good','Evidence aligned','Available plan, recovery, execution and phase-specific evidence are aligned; not proof of race readiness.');
+ else if(!evidence.complete||upcoming.filter(d=>d.known).length<7)preparation=status('neutral','Building race evidence','Duration credit alone is insufficient. '+(evidence.next?.action||'Review recorded sessions and upcoming plan coverage.'));
+ else preparation=status('good','Evidence aligned','Available plan, recovery and recorded phase-specific evidence are aligned; not proof of race readiness or precise interval completion.');
  t.advice=trainingAdvice(t); w.advice=weightAdvice(w);
  for(const l of legs)l.advice=coaching(l.reason,l.kind==='neutral'?'Insufficient plan or completed-session evidence.':l.kind==='caution'?'Recorded '+l.sport.toLowerCase()+' duration is below the imported plan.':'Duration credit is aligned with the plan.',l.kind==='good'?['Keep to the planned sessions.']:['Check '+l.sport.toLowerCase()+' sessions in the calendar and sync missing activities.','If sessions were missed, resume your existing plan; do not add catch-up volume.'],'Review after sync and at the weekly review.');
  t.advice.summary=(t.plan.ratio!=null?Math.round(t.plan.ratio*100)+'% of planned duration credited; ':'')+t.known+'/28 known plan days';
  w.advice.summary=w.change==null?'Recent weigh-ins: '+w.counts[0]+'/7; previous: '+w.counts[1]+'/7':'Observed trend '+(w.change>0?'+':'')+w.change.toFixed(2)+' kg/week';
  const fuel=fuelAssessment(state,r,nutrition);
- preparation.advice=phase.remaining<0&&r.kind!=='caution'?coaching(preparation.reason,'No forward race preparation assessment after the saved event date.',['Review your recovery and update the event date if you have another race.'],'Recheck after updating the event.'):r.kind==='caution'?r.advice:t.kind!=='good'?t.advice:r.kind==='neutral'?r.advice:coaching(preparation.reason,'The race estimate uses recorded sessions, not a guarantee of readiness.', [execution.changed.length?'Review the recent modified or shortened sessions.':execution.coverage==null||execution.coverage<.5?'Review completed sessions and how closely they followed the plan.':upcoming.filter(d=>d.known).length<7?'Refresh the next seven days of TrainingPeaks.':evidence.next?.action||'Keep following the existing plan and review your race-practice evidence.'],'Review weekly as preparation progresses.');
+ preparation.advice=phase.remaining<0&&r.kind!=='caution'?coaching(preparation.reason,'No forward race preparation assessment after the saved event date.',['Review your recovery and update the event date if you have another race.'],'Recheck after updating the event.'):r.kind==='caution'?r.advice:t.kind!=='good'?t.advice:r.kind==='neutral'?r.advice:coaching(preparation.reason,'The race estimate uses recorded sessions, not a guarantee of readiness.', [execution.changed.length?'Check recorded training against the calendar; do not add catch-up volume.':upcoming.filter(d=>d.known).length<7?'Refresh the next seven days of TrainingPeaks.':evidence.next?.action||'Keep following the existing plan and review your race-practice evidence.'],'Review weekly as preparation progresses.');
  const trainingLoad=r.load||P.trainingLoad(activity,end,state);trainingLoad.advice=loadAdvice(trainingLoad);
  const priorities=[],add=(title,reason,target)=>priorities.push({title,reason,target});
  if(r.kind==='caution')add('Recovery first',guidance.reason,'garmin');
@@ -484,7 +490,7 @@ function performance(state,activity,end,event,race,recovery,nutrition){
   const unknown=a.today.entries.some(e=>sport(e.type)!=='Day Off'&&!(e.planned>0));
   if(unknown)add('Review session instructions','Some planned durations are unavailable. Follow the existing plan.','plan');
   else if(pending.length)add('Focus on '+pending.map(g=>g.type.toLowerCase()).join(' + '),'Review the scheduled sessions and recorded activities; duration is not exact workout matching.','training');
-  else add('Review today’s completed activities','Record whether the session followed the plan. Do not add extra volume automatically.','quality');
+  else add('Recover after completed training','Today’s recorded duration matches the available plan. Replenish and recover; no extra volume is needed.','trainingHistory');
  }
  if(fuel.kind==='caution'||priorities.length<3)add('Fuel training and recovery',fuel.advice.actions[0]||fuel.reason,'nutrition');
  if(r.kind==='neutral'&&priorities.length<3)add('Check recovery data',r.advice.actions[0],'garmin');
@@ -492,9 +498,8 @@ function performance(state,activity,end,event,race,recovery,nutrition){
  let weekly=r.kind==='caution'?{title:'Recovery and consistency',reason:r.advice.actions[0],target:'garmin'}:weakest?{title:weakest.kind==='caution'?weakest.sport+' plan review':'Improve '+weakest.sport.toLowerCase()+' evidence',reason:weakest.advice.actions[0],target:'training'}:phase.active?{title:'Race-week preparation',reason:'Follow the existing taper and confirm logistics and familiar fuelling.',target:'race'}:practice.symptoms.length||!practice.comfortable.length?{title:'Race fuelling practice',reason:'Review tolerance in appropriate planned sessions; use familiar strategies.',target:'fuel'}:{title:'Maintain consistent preparation',reason:'Keep following TrainingPeaks and review recorded recovery and practice.',target:'training'};
  if(r.kind!=='caution'&&r.activityStatus)weekly={title:'Protect consistency around '+r.activityStatus.label.toLowerCase(),reason:'Review upcoming TrainingPeaks sessions and available time. No catch-up training.',target:'schedule'};
  else if(r.kind!=='caution'&&t.kind==='good'){
-  if(execution.changed.length)weekly={title:'Review session execution',reason:'Check why recent sessions were changed or shortened. Keep deliberate recovery changes; no catch-up training.',target:'quality'};
+  if(execution.changed.length)weekly={title:'Review recorded training',reason:'Compare recent recorded sessions with the calendar. Keep deliberate recovery changes; no catch-up training.',target:'trainingHistory'};
   else if(upcoming.filter(d=>d.known).length<7)weekly={title:'Confirm the upcoming plan',reason:'Refresh the next seven days of TrainingPeaks so the coach can review your schedule.',target:'plan'};
-  else if(execution.coverage==null||execution.coverage<.5)weekly={title:'Review workout execution',reason:'Log whether completed sessions followed their instructions, not just whether time was recorded.',target:'quality'};
   else if(!phase.active&&evidence.next)weekly={title:evidence.next.title+' · '+evidence.next.label,reason:evidence.next.action,target:evidence.next.target};
  }
  const dataCoverage={past:coverage.known,upcoming:upcoming.filter(d=>d.known).length,reviewed:execution.reviewed.length,recorded:execution.closed.length,diaries:integrated.diaries,weights:integrated.weights,wellness:(r.signals||[]).filter(x=>['sleepHours','restingHr','hrv'].includes(x.key)&&x.usable).length};

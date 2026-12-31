@@ -437,3 +437,74 @@ nav button.active .flow-icon{color:var(--nav-selected)}
 .v151-local-update summary{font-size:12px;color:var(--muted);cursor:pointer}
 .v151-local-update button{margin-top:8px}
 @media(max-width:360px){.v151-settings-group>summary{padding:13px}.v151-settings .v151-quick-settings{padding:14px}.v151-quick-row button{font-size:11px;padding:9px}}
+
+/* V15.2 performance: compact readable recorded metrics, not empty benchmark tiles. */
+.v152-performance-list{display:grid;gap:0;margin:8px 0 3px}
+.v152-performance-row{display:grid;grid-template-columns:40px minmax(0,1fr) minmax(62px,auto);gap:11px;align-items:center;padding:12px 0;border-bottom:1px solid var(--border)}
+.v152-performance-row:last-child{border-bottom:0}
+.v152-performance-row>div{display:grid;min-width:0;gap:3px}
+.v152-performance-row>div>strong{font-size:14px;line-height:1.35;color:var(--ink)}
+.v152-performance-row>div>small{font-size:11px;line-height:1.4;color:var(--muted)}
+.v152-perf-value{font-size:16px;line-height:1.25;letter-spacing:-.025em;font-weight:630;color:var(--ink);text-align:right;max-width:120px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.v152-perf-value small{font-size:11px;letter-spacing:0;color:var(--muted);font-weight:500}
+.v152-benchmark-editor{margin-top:10px;border-top:1px solid var(--border);padding-top:6px}
+.v152-benchmark-editor>summary{font-weight:600;color:var(--accent);padding:10px 0}
+.v152-benchmark-editor form{margin:10px 0}
+.v152-benchmarks>.simple-fold,.v152-workout-trends .card{margin:10px 0 0;background:var(--surface);box-shadow:none;border-radius:16px}
+:root[data-theme="dark"] .v152-benchmarks>.simple-fold,:root[data-theme="dark"] .v152-workout-trends .card{background:var(--surface);box-shadow:none}
+.v152-coverage-row,.v152-benchmark-ratio{padding:9px 0;border-bottom:1px solid var(--border);font-size:12px}
+.v152-coverage-row small{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.v152-workout-trends .goal-card-heading select{padding:7px 9px;min-height:38px;font-size:12px}
+@media(max-width:360px){.v152-performance-row{grid-template-columns:34px minmax(0,1fr) minmax(55px,auto);gap:8px}.v152-performance-row .v151-sport-icon{width:34px;height:34px}.v152-perf-value{max-width:95px;font-size:14px}}
+
+/* V15.2: one rhythm for coach, progress, records and settings. */
+.v153-card .goal-card-heading{margin:0 0 10px;gap:10px;align-items:center}
+.v153-card .goal-card-heading h3,.v153-settings-content h3{font-size:16px;line-height:1.35;margin:0;letter-spacing:-.025em}
+.v153-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);min-width:0}
+.v153-row:last-child{border-bottom:0}
+.v153-row-copy{flex:1;display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.v153-row-copy strong{font-size:14px;line-height:1.4;font-weight:600;color:var(--ink)}
+.v153-row-copy small,.v153-row-value small{font-size:12px;line-height:1.45;color:var(--muted)}
+.v153-row-value{max-width:46%;display:grid;gap:4px;justify-items:end;text-align:right;flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
+.v153-row-value>strong{font-size:15px;font-weight:650;line-height:1.35;font-variant-numeric:tabular-nums}
+.v153-row .v151-sport-icon{flex:0 0 36px;width:36px;height:36px}
+.v153-status{font-size:12px;line-height:1.4;font-weight:600;gap:5px;white-space:normal}
+.v153-status.good{color:var(--v15-green)}.v153-status.caution{color:var(--v15-amber)}.v153-status.neutral{color:var(--muted)}.v153-status.busy{color:var(--accent)}
+.v153-track-row{width:100%;border:0!important;border-bottom:1px solid var(--border)!important;background:transparent!important;box-shadow:none!important;border-radius:0!important;color:var(--ink)!important;text-align:left;display:block;padding:0!important}
+.v153-track-row:last-child{border-bottom:0!important}
+.v153-track-row .v153-row{border:0}
+.v153-disclosure{border-top:1px solid var(--border);margin-top:10px;padding-top:2px}
+.v153-disclosure>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer;list-style:none}
+.v153-disclosure>summary::-webkit-details-marker{display:none}
+.v153-disclosure>summary i{width:8px;height:8px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-right:3px;flex:none}
+.v153-disclosure[open]>summary i{transform:rotate(225deg)}
+.v153-disclosure-body{display:grid;gap:10px;padding-bottom:6px}
+.card.v153-settings-list{padding:0;overflow:hidden}
+.v153-settings-group{border:0;border-bottom:1px solid var(--border);margin:0;padding:0;background:transparent}
+.v153-settings-group:last-child{border-bottom:0}
+.v153-settings-group>summary{padding:16px;min-height:64px;gap:10px}
+.v153-settings-group>summary>span:first-child{flex:1}
+.v153-settings-group>summary strong{font-size:14px}.v153-settings-group>summary small{font-size:12px}
+.v153-settings-group .v153-status{flex:none}
+.v153-settings-group .v151-settings-content{padding:12px 16px;gap:15px}
+.v153-settings-group .v151-settings-content .card,.v153-settings-group .v151-settings-content .simple-fold{margin:0;background:transparent!important;border:0;box-shadow:none!important;border-radius:0;padding:0}
+.v153-settings-group .v151-settings-content>.card+.card{border-top:1px solid var(--border);padding-top:14px}
+.v153-settings-group .v151-settings-content .detail-panel{border-bottom:1px solid var(--border);padding-bottom:8px}
+.v153-settings-group .v151-settings-content .detail-panel>summary{min-height:44px;display:flex;align-items:center;font-size:13px;color:var(--ink);font-weight:600}
+.v153-settings-group .v151-settings-content .detail-panel>summary::before{content:'›';font-size:17px;margin-right:10px;color:var(--muted)}
+.v153-settings-group .v151-settings-content .detail-panel[open]>summary::before{transform:rotate(90deg)}
+.v153-settings-group .v151-settings-content form{margin:8px 0}
+.v153-settings-group .v151-settings-content .preference-row{margin:10px 0}
+.v153-settings-group .v151-settings-content .c17-actions{margin:8px 0}
+.v153-provider{border-top:1px solid var(--border);padding-top:14px;margin-top:15px}
+.v151-quick-row .v153-status{margin-top:4px}
+.v153-card select,.v153-settings-group select{min-height:42px;font-size:13px}
+@media(max-width:360px){.v153-row{gap:8px}.v153-row-value{max-width:44%}.v153-row-copy strong{font-size:13px}.v153-row-value>strong{font-size:14px}.v153-settings-group>summary{padding:14px 12px}.v153-settings-group .v151-settings-content{padding:10px 12px}}
+.v153-track-row{position:relative;padding-right:15px!important}
+.v153-track-row .v153-chevron{position:absolute;right:1px;top:50%;width:7px;height:7px;border:solid var(--muted);border-width:1.5px 1.5px 0 0;transform:translateY(-50%) rotate(45deg)}
+.v153-disclosure-body>.card,.v153-card .v153-disclosure .nut-fuel{border:0;box-shadow:none!important;background:transparent!important;padding:0;margin:0}
+.v153-card .v153-disclosure .nut-fuel>.goal-card-heading{display:none}
+.v153-next-focus{border-top:1px solid var(--border);padding-top:12px;margin-top:10px}.v153-next-focus h4{font-size:14px;margin:0 0 7px}
+.v153-diary-row{padding:6px 0;border-bottom:1px solid var(--border)}.v153-diary-row .v153-row{border:0}
+.v153-diary-row>button{margin:0 0 6px}
+.nut-setting-group>summary .v153-status{margin-left:auto}

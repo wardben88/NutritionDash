@@ -184,9 +184,10 @@ function libraryResults(){
  const q=query.trim().toLowerCase();const rows=cindyExercises.map((e,i)=>({e,i})).filter(({e})=>(!q||(e.n+' '+e.gear+' '+e.area).toLowerCase().includes(q)));
  return rows.length?rows.map(({e,i})=>'<button type="button" data-c17="detail" data-arg="'+i+'" class="c17-exercise-row">'+media(e,i,true)+'<span><strong>'+esc(e.n)+'</strong><small>'+esc(e.gear)+' · '+esc(e.area)+'</small></span><span>'+esc(e.target)+'</span></button>').join(''):'<p class="note">No matching exercises.</p>';
 }
+let historyLimit=15;
 function history(s){
  const rows=[...(s.circuitSessions||[])].sort((a,b)=>b.at.localeCompare(a.at));
- return '<h3>Workout history</h3>'+(rows.length?rows.map(h=>'<details class="card c17-history"><summary><strong>'+esc(cDate(h.at))+'</strong><span>'+(h.mode==='cindy'?scoreText(h):h.entries.filter(e=>e.done).length+'/'+(h.planned??h.entries.length)+' done')+' · '+duration(h.seconds)+'</span></summary>'+h.entries.map(e=>'<div class="listline"><strong>'+esc(e.exercise)+'</strong><p class="note">Round '+e.round+' · '+(e.done?'Done':h.mode==='cindy'?'Partial':'Skipped')+(e.resistance?' · '+esc(e.resistance):'')+(e.reps!=null?' · '+e.reps+(e.repsOther!=null?' / '+e.repsOther:'')+' counter reps':'')+(e.effort?' · '+esc(e.effort):'')+'</p></div>').join('')+'</details>').join(''):'<div class="card"><p>No Circuit 17 sessions yet.</p></div>');
+ return '<h3>Workout history</h3>'+(rows.length?rows.slice(0,historyLimit).map(h=>'<details class="card c17-history"><summary><strong>'+esc(cDate(h.at))+'</strong><span>'+(h.mode==='cindy'?scoreText(h):h.entries.filter(e=>e.done).length+'/'+(h.planned??h.entries.length)+' done')+' · '+duration(h.seconds)+'</span></summary>'+h.entries.map(e=>'<div class="listline"><strong>'+esc(e.exercise)+'</strong><p class="note">Round '+e.round+' · '+(e.done?'Done':h.mode==='cindy'?'Partial':'Skipped')+(e.resistance?' · '+esc(e.resistance):'')+(e.reps!=null?' · '+e.reps+(e.repsOther!=null?' / '+e.repsOther:'')+' counter reps':'')+(e.effort?' · '+esc(e.effort):'')+'</p></div>').join('')+'</details>').join('')+(rows.length>historyLimit?btn('Show older workouts','history-more','subtle'):''):'<div class="card"><p>No Circuit sessions yet.</p></div>');
 }
 function lastLoad(s,name){const h=[...(s.circuitSessions||[])].sort((a,b)=>b.at.localeCompare(a.at));for(const x of h)for(const e of [...x.entries].reverse())if(e.done&&e.exercise===name&&e.resistance)return e.resistance;return ''}
 function movementHistory(s,name){
@@ -266,7 +267,7 @@ function view(s,Core,today){
  let content;
  if(screen==='library')content='<section class="card">'+list(s)+'</section>';
  else if(screen==='detail'&&int(selected,0,2)){const e=cindyExercises[selected];content='<section class="card">'+btn('Exercise library','screen','subtle','library')+'<h2>'+esc(e.n)+'</h2><p class="note">'+esc(e.target)+' · '+esc(e.gear)+'</p>'+guide(e)+progressPanel(s,e)+'</section>'}
- else if(screen==='history')content=muscleBalance(s,today)+history(s);
+ else if(screen==='history')content=history(s);
  else if(screen==='workout')content=workout(s);
  else if(screen==='complete'&&lastSaved){content='<section class="card c17-complete"><span class="studio-completion-mark" aria-hidden="true"></span><h2>Workout saved</h2><div class="goal-primary">'+(lastSaved.mode==='cindy'?esc(scoreText(lastSaved)):lastSaved.entries.filter(e=>e.done).length+' movements done')+'</div><p>'+duration(lastSaved.seconds)+' · saved directly to Fitness Dashboard.</p><div class="c17-actions">'+btn('Workout overview','screen','c17-start','home')+btn('View history','screen','subtle','history')+'</div></section>'+prepPanel('cooldown')}
  else content=home(s,Core,today);
@@ -297,7 +298,8 @@ function bind(host){
   if(a==='voice'){voice=!voice;if(voice){lastSpoken='';announce('Voice cues enabled')}else if(canSpeak())speechSynthesis.cancel();redraw();return}
   if(a==='prep-start'){prepDeadline=Date.now()+Number(arg)*1000;tick();return}
   if(a==='prep-stop'){prepDeadline=0;const el=root.querySelector('#c17PrepTimer');if(el)el.textContent='Stopped';return}
-  if(a==='screen'){screen=arg;redraw(true);return}
+  if(a==='history-more'){historyLimit+=15;redraw();return}
+  if(a==='screen'){screen=arg;if(arg==='history')historyLimit=15;redraw(true);return}
   if(a==='detail'){selected=Number(arg);screen='detail';redraw(true);return}
    if(a==='resume'){screen='workout';redraw(true);return}
   if(a==='discard-confirm'){if(confirm('Discard this in-progress workout? Recorded movements in this draft will be lost.')){if(commit('discard')){screen='home';redraw(true)}}return}
