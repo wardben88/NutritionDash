@@ -5,7 +5,7 @@ test('Midnight CSS is available in PWA and native build, with coherent versions'
   assert.match(html,/style\.css[^>]*><link rel="stylesheet" href="\.\/midnight\.css">/);
   assert.match(read('sw.js'),/midnight\.css/);
   assert.match(android,/"style\.css", "midnight\.css"/);
-  assert.match(android,/versionCode = 160/);assert.match(android,/versionName = "16\.0"/);
+  assert.match(android,/versionCode = 170/);assert.match(android,/versionName = "17\.0"/);
   assert.match(css,/prefers-reduced-motion:reduce/);
   assert.match(css,/data-motion="on"/);
   assert.match(css,/var\(--nav-drop\)/);
@@ -15,10 +15,10 @@ test('dark and light system chrome and local preference keys remain stable',()=>
  const app=read('app.js'),native=read('android/app/src/main/java/com/averagedadtris/fitness/MainActivity.kt');
  assert.match(app,/fitness-dashboard-appearance-v13/);
  assert.match(app,/fitness-dashboard-motion-v13/);
- assert.match(app,/#0e1916':'#edf3ee/);
- assert.match(native,/Color.rgb\(14,25,22\)/);
- assert.match(native,/Color.rgb\(237,243,238\)/);
+ assert.match(app,/#090a0b':'#eeefee/);
+ assert.match(native,/Color.rgb\(9,10,11\)/);
+ assert.match(native,/Color.rgb\(238,239,238\)/);
 });
 
 
-test('Soft Studio uses solid charcoal, pastel cards and line icons with one-click theme',()=>{const css=read('midnight.css'),html=read('index.html'),app=read('app.js');assert.doesNotMatch(css,/Midnight Dots|data:font\/ttf/);assert.doesNotMatch(html,/&#xE0[0-9A-F]{2};/);assert.match(css,/--studio-mint:#c9e9e5/);assert.match(css,/--studio-bg:#0e1916/);assert.match(html,/id="quickThemeToggle"/);assert.match(html,/<svg viewBox="0 0 24 24"/);assert.match(app,/changeAppearance\(darkMode\(\)\?'light':'dark',false\)/);});
+test('Studio Edition 02 uses monochrome surfaces and line icons with one-click theme',()=>{const css=read('midnight.css'),html=read('index.html'),app=read('app.js');assert.doesNotMatch(css,/Midnight Dots|data:font\/ttf/);assert.doesNotMatch(html,/&#xE0[0-9A-F]{2};/);assert.match(css,/--studio-mint:#c9e9e5/);assert.match(css,/--studio-bg:#090a0b/);assert.match(html,/id="quickThemeToggle"/);assert.match(html,/<svg viewBox="0 0 24 24"/);assert.match(app,/changeAppearance\(darkMode\(\)\?'light':'dark',false\)/);});

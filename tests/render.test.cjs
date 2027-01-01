@@ -379,3 +379,21 @@ test('V15.2 indexed calendar retains plan precedence, dates and circuit credit',
  s.circuitSessions=[{at:'2026-12-30T14:05:00.000Z',seconds:1200,entries:[{done:true}]}];
  const day=Coach.calendar(s,s.workouts,d,d,d)[0];assert.deepEqual(day.entries,Coach.planFor(s,d).entries);assert.equal(day.strength.length,1);assert.equal(day.groups.find(x=>x.type==='Strength').creditHours,1/3);assert.equal(day.groups.find(x=>x.type==='Bike').goal,2);
 });
+
+test('Studio Today shows real plan, honest missing/partial/recovery states, direct actions and no record writes',()=>{
+ const b=boot(null),run=x=>vm.runInContext(x,b.context);
+ assert.match(b.main.innerHTML,/Plan unavailable/);assert.equal((b.main.innerHTML.match(/studio-today-hero/g)||[]).length,1);
+ assert.match(b.main.innerHTML,/data-go="recoveryCheck"/);assert.match(b.main.innerHTML,/data-go="nutrition"/);
+ const missing=run('studioTodaySummary({known:false,entries:[]})');assert.equal(missing.value,'Plan unavailable');
+ const rest=run('studioTodaySummary({known:true,rest:true,entries:[{type:"Day Off",planned:0}]})');assert.equal(rest.value,'Rest day');
+ const partial=run('studioTodaySummary({known:true,entries:[{type:"Bike",title:"Real ride",planned:1.25},{type:"Run",title:"Brick"}]})');assert.equal(partial.value,'At least 1h 15m');assert.match(partial.detail,/duration not supplied/);
+ const full=run('studioTodaySummary({known:true,entries:[{type:"Bike",title:"Actual ride",planned:1.5}]})');assert.equal(full.value,'1h 30m');assert.equal(full.title,'Actual ride');
+ assert.equal(b.writes(),0);
+});
+
+test('Studio detail Back returns to actual originating page without recording state',async()=>{
+ const b=boot(null);b.go('training');b.go('nutrition');
+ assert.match(b.main.innerHTML,/data-back="true"/);
+ await b.events.click[0]({target:{closest:()=>({dataset:{back:'true',go:'overview'}})}});
+ assert.equal(vm.runInContext('page',b.context),'training');assert.equal(b.writes(),0);
+});

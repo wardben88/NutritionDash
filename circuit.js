@@ -224,11 +224,23 @@ function prepPanel(kind){
  const warm=kind==='warmup',seconds=warm?180:120;
  return '<details class="card c17-prep"><summary>'+(warm?'Warm-up · 3 minutes':'Cool-down · 2 minutes')+'</summary><p class="note">'+(warm?'Easy marching, controlled hip hinges and shoulder movements. Rehearse the first exercises with no weight or a very light bell.':'Walk gently and move through a comfortable range. Let breathing settle; stop if dizzy or uncomfortable.')+'</p><div class="c17-actions">'+btn('Start '+(warm?'warm-up':'cool-down'),'prep-start','subtle',seconds)+btn('Stop timer','prep-stop')+'</div><p class="note" id="c17PrepTimer" role="timer">Ready</p></details>';
 }
+// Vector dot numerals are scoped to the Circuit timer; spoken text is kept accurate.
+const dotGlyphs={'0':['01110','11011','11011','11011','11011','11011','01110'],'1':['00100','01100','00100','00100','00100','00100','01110'],'2':['01110','10001','00001','00110','01000','10000','11111'],'3':['11110','00001','00001','01110','00001','00001','11110'],'4':['10010','10010','10010','11111','00010','00010','00010'],'5':['11111','10000','10000','11110','00001','00001','11110'],'6':['01111','10000','10000','11110','10001','10001','01110'],'7':['11111','00001','00010','00100','01000','01000','01000'],'8':['01110','10001','10001','01110','10001','10001','01110'],'9':['01110','10001','10001','01111','00001','00001','11110'],':':['0','0','1','0','1','0','0']};
+function studioTimerDigits(seconds){
+ const t=timer(seconds).padStart(5,'0');let x=4,shapes='';
+ for(const ch of t){const pattern=dotGlyphs[ch];if(!pattern)continue;for(let r=0;r<pattern.length;r++)for(let k=0;k<pattern[r].length;k++)if(pattern[r][k]==='1')shapes+='<circle cx="'+(x+k*8)+'" cy="'+(4+r*8)+'" r="3.1"/>';x+=pattern[0].length*8+7}
+ return '<svg class="studio-timer-digits" viewBox="0 0 '+x+' 57" role="img" aria-label="'+esc(t)+'" fill="currentColor">'+shapes+'</svg><span class="studio-timer-unit" aria-hidden="true">MIN : SEC</span>';
+}
+// Decorative particles are intentionally separate from the real-time progress track.
+function studioTimerOrbit(){
+ let dots='';for(let i=0;i<142;i++){const a=i*Math.PI*2/142,r=107+4*Math.sin(i*1.35)+3*Math.sin(i*.47);dots+='<circle cx="'+(123+r*Math.cos(a)).toFixed(1)+'" cy="'+(123+r*Math.sin(a)).toFixed(1)+'" r="'+(i%5===0?1.6:.85)+'" opacity="'+(.25+.65*(i%9)/8).toFixed(2)+'"/>';}
+ return '<svg class="studio-timer-orbit" aria-hidden="true" viewBox="0 0 246 246" fill="currentColor">'+dots+'</svg>';
+}
 function cindyTap(d){
  const active=!!d,e=active?cindyMoves(d)[d.index]:cindyExercises[0];
  return '<button type="button" class="c17-tap" data-c17="'+(active?'done':'start')+'">'+
  '<span class="c17-tap-kicker">'+(active?'Round '+d.round+' · Exercise '+(d.index+1)+' of 3':'20-minute AMRAP')+'</span>'+
- '<span class="studio-circuit-ring" style="--ring:'+ (100*(active?cindyRemaining(d):CINDY_SECONDS)/CINDY_SECONDS)+'%"><span class="c17-tap-time" '+(active?'id="c17CindyTimer" role="timer"':'')+'>'+timer(active?cindyRemaining(d):CINDY_SECONDS)+'</span></span>'+ 
+ '<span class="studio-circuit-ring '+(active?'running':'')+'" style="--ring:'+ (100*(active?cindyRemaining(d):CINDY_SECONDS)/CINDY_SECONDS)+'%">'+studioTimerOrbit()+'<span class="c17-tap-time" '+(active?'id="c17CindyTimer" role="timer"':'')+'>'+studioTimerDigits(active?cindyRemaining(d):CINDY_SECONDS)+'</span></span>'+
  '<span class="c17-tap-exercise">'+esc(e.n)+'</span><span class="c17-tap-target">'+esc(e.target)+'</span>'+
  '<span class="c17-tap-action">'+(active?'Complete &amp; next':'Start workout')+'</span>'+
  '<span class="c17-tap-hint">'+(active?'Tap once after all prescribed reps':'Tap to start workout')+'</span></button>';
@@ -325,12 +337,12 @@ function bind(host){
   if(d?.plan===4&&cindyRemaining(d)===0){if(commit('finish')&&host.active()){announce('Time is up');redraw(true)}return}
   if(!host.active()||screen!=='workout'){release();return}
   if(!d)return;
-  if(d.plan===4){const el=root.querySelector('#c17CindyTimer');if(el){const left=cindyRemaining(d);el.textContent=timer(left);el.parentElement?.style.setProperty('--ring',100*left/CINDY_SECONDS+'%')}}
+  if(d.plan===4){const el=root.querySelector('#c17CindyTimer');if(el){const left=cindyRemaining(d);if(el.dataset?.seconds!==String(left)){el.innerHTML=studioTimerDigits(left);if(el.dataset)el.dataset.seconds=String(left)};el.parentElement?.style.setProperty('--ring',100*left/CINDY_SECONDS+'%')}}
   const elapsedEl=root.querySelector('#c17Elapsed');if(elapsedEl)elapsedEl.textContent=timer(elapsed(d));const quickEl=root.querySelector('#c17QuickTimer');if(quickEl)quickEl.textContent=timer(Math.max(0,900-elapsed(d)));
   if(d.phase==='rest'){const r=remaining(d),el=root.querySelector('#c17Timer');if(el)el.textContent=timer(r);if(r===0&&d.paused===null&&commit('next'))redraw(true)}
  }
  setInterval(tick,250);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){lock();tick()}else release()});
 }
-const api={movementHistory,progression,exercises:cindyExercises,legacyPlanExercises:exercises,defaults,config,validDraft,validateState,start,startLegacy,action,elapsed,remaining,cindyRemaining,cindyScore,view,bind,dayKey};
+const api={studioTimerDigits,movementHistory,progression,exercises:cindyExercises,legacyPlanExercises:exercises,defaults,config,validDraft,validateState,start,startLegacy,action,elapsed,remaining,cindyRemaining,cindyScore,view,bind,dayKey};
 if(typeof module!=='undefined')module.exports=api;else root.Circuit17=api;
 })(globalThis);
