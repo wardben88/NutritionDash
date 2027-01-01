@@ -23,10 +23,11 @@ test('Circuit confirms only after persistence and one haptic per action',()=>{
  assert.match(circuit,/if\(commit\(a,arg\)\)\{redraw[^]*?if\(a==='done'\)root\.querySelector\('\.c17-tap'\)/);
  assert.match(circuit,/lastSaved\?'success':'neutral'/);
 });
-test('new motion is scoped, finite except an active sync, and reduced-motion gated',()=>{
+test('new motion is scoped, finite except an active sync or running Circuit, and reduced-motion gated',()=>{
  const added=css.split('/* V14.1')[1];assert.ok(added);
  const live=added.match(/animation:[^;\n}]*/g);
- assert.ok(live.every(a=>!a.includes('infinite')||a.includes('micro-spin')));
+ assert.ok(live.every(a=>!a.includes('infinite')||a.includes('micro-spin')||a.includes('studio-orbit')));
+ assert.match(added,/:root\[data-motion="on"\] \.studio-circuit-ring\.running \.studio-timer-orbit\{animation:studio-orbit/);
  assert.match(added,/@media\(prefers-reduced-motion:no-preference\)/);
  assert.match(added,/:root\[data-motion="on"\]/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);

@@ -4,5 +4,5 @@ test('retired companion sync no longer opens or accepts messages; Circuit CSV im
  assert.doesNotMatch(app,/circuit17-ready|circuit17-result|circuit17-history|listenCircuitSync|circuit-17-strength\.trustworthyion32/);
  assert.match(app,/function saveCircuitCsv/);assert.match(app,/id="circuitImport"/);assert.match(app,/C\.mergeCircuits/);
  for(const source of [html,sw])assert.doesNotMatch(source,/tanita\.js|\.\/ocr\/|\.\/pdf\//);
- assert.match(html,/V16\.0/);
+ assert.match(html,/V17\.0/);
 });

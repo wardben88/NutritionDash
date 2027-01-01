@@ -48,5 +48,5 @@ test('sleep preferences remain optional and are validated in backup',()=>{
 test('liquid fills use actual values and support system reduced motion',()=>{
  const app=fs.readFileSync('app.js','utf8'),css=fs.readFileSync('style.css','utf8');
  assert.match(app,/100\*sleep.value\/currentSleep\(\).goal/);assert.match(app,/prefers-reduced-motion: reduce/);assert.match(css,/v13-pour/);assert.match(css,/v13-sheen/);assert.match(css,/\[data-motion="off"\]/);
- assert.match(app,/nav.style.setProperty\('--nav-position'/);
+ assert.match(fs.readFileSync('midnight.css','utf8'),/#nav button.active \.flow-icon/);assert.doesNotMatch(app,/nav.style.setProperty\('--nav-position'/);
 });

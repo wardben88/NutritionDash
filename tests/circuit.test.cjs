@@ -127,3 +127,14 @@ test('older push press drafts remain readable and finish using their original ex
  assert.equal(s.circuitSessions[0].entries[0].exercise,'Kettlebell push press');
  s=S.start(s,at+21000);assert.match(S.view(s,C,'2026-12-27'),/Inverted rows/);
 });
+
+test('Studio timer renders only real seconds as accessible dot numerals, without a state mutation',()=>{
+ assert.match(S.studioTimerDigits(1200),/aria-label="20:00"/);
+ assert.match(S.studioTimerDigits(599),/aria-label="09:59"/);
+ assert.match(S.studioTimerDigits(0),/aria-label="00:00"/);
+ assert.match(S.studioTimerDigits(599),/<circle cx=/);
+ const s=C.blank(),before=JSON.stringify(s),html=S.view(s,C,'2026-12-26');
+ assert.match(html,/studio-timer-orbit" aria-hidden="true"/);
+ assert.doesNotMatch(html,/studio-circuit-ring running/);
+ assert.equal(JSON.stringify(s),before);
+});

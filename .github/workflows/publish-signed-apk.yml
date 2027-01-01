@@ -50,12 +50,15 @@ jobs:
           import json,os
           r=json.load(open('run.json'))
           assert r['head_sha']==os.environ['BUILD_SHA'] and r['conclusion']=='success'
-          # V16.0 only: promote the exact previously reviewed, approved candidate.
+          # Only explicitly approved and exactly pinned review builds may be promoted.
           # All other releases must still originate on the production build branch.
           assert (r['head_branch']=='android-auto-sync-v4' or
                   (os.environ['VERSION']=='16.0' and r['id']==53129143117 and
                    r['head_branch']=='review-v16-intelligence' and
-                   r['head_sha']=='7f4ffd1dc20f617b410639b6a26c6fee1312f166'))
+                   r['head_sha']=='7f4ffd1dc20f617b410639b6a26c6fee1312f166') or
+                  (os.environ['VERSION']=='17.0' and r['id']==53188353201 and
+                   r['head_branch']=='review-v17-studio' and
+                   r['head_sha']=='3d00eab1f8520d969cfb1d051229ed3f1eed9590'))
           PY
           gh run download "$BUILD_RUN" --repo "$GITHUB_REPOSITORY" --name "Fitness-Dashboard-V$VERSION" --dir release-input
           gh run download "$BUILD_RUN" --repo "$GITHUB_REPOSITORY" --name Android-APK-Signer --dir release-input
