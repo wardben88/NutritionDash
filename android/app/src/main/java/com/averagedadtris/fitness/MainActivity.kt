@@ -333,6 +333,7 @@ class MainActivity : ComponentActivity() {
             if(enabled && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
                 requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),812)
         }
+        @JavascriptInterface fun getSnapshotRevision():String=store.snapshotRevision()+":"+syncing
         @JavascriptInterface fun getSnapshot():String=store.snapshot().put("busy",syncing).toString()
         @JavascriptInterface fun connectGarmin()=runOnUiThread { garminDialog() }
         @JavascriptInterface fun connectHealth()=runOnUiThread { healthPermission() }

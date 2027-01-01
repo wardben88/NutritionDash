@@ -508,3 +508,8 @@ nav button.active .flow-icon{color:var(--nav-selected)}
 .v153-diary-row{padding:6px 0;border-bottom:1px solid var(--border)}.v153-diary-row .v153-row{border:0}
 .v153-diary-row>button{margin:0 0 6px}
 .nut-setting-group>summary .v153-status{margin-left:auto}
+
+/* V16: one optional observation, in the existing Today card. Uses inherited theme typography. */
+.v16-observation { margin-top: 12px; padding-top: 10px; border-top: 1px solid currentColor; border-top-color: color-mix(in srgb, currentColor 15%, transparent); }
+.v16-observation summary { font-size: .875rem; line-height: 1.45; cursor: pointer; }
+.v16-observation p { margin: 8px 0 0; }

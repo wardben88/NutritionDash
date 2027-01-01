@@ -18,9 +18,10 @@ function planStatus(plan,fresh,minSessions=3){
 }
 // Match the Android import view's existing one-to-one near-match rules, without mutating records.
 function effectiveWorkouts(manual,garmin){
- const used=new Set(),rows=[...manual];
+ const used=new Set(),rows=[...manual],index=new Map();
+ manual.forEach((w,i)=>{const k=w.date+'|'+w.type;if(!index.has(k))index.set(k,[]);index.get(k).push({w,i})});
  for(const a of garmin){
-  const candidates=manual.map((w,i)=>({w,i})).filter(({w,i})=>!used.has(i)&&a.date===w.date&&a.type===w.type&&a.hours>0&&w.hours>0&&
+  const candidates=(index.get(a.date+'|'+a.type)||[]).filter(({w,i})=>!used.has(i)&&a.date===w.date&&a.type===w.type&&a.hours>0&&w.hours>0&&
    Math.abs(a.hours-w.hours)<=Math.max(2/60,Math.max(a.hours,w.hours)*.04)&&
    (a.distance>0&&w.distance>0?Math.abs(a.distance-w.distance)<=Math.max(100,Math.max(a.distance,w.distance)*.04):String(a.title).toLowerCase()===String(w.title).toLowerCase()));
   if(candidates.length){
@@ -385,7 +386,69 @@ function nutrientReview(state,end){
  });
  return {days:days.length,eligible,items};
 }
-const api={healthMonitor,sleepReview,cardioTrend,performanceRecords,disciplineTrend,nutrientReview,composition,syncMonitor,extendedReview,enduranceProgress,advisor,WEIGHT_GOAL,LOSS_RATE,age,latest,effectiveWorkouts,training,weightRecords,weight,overall,freshness,recovery,trainingLoad,weeklyReview,bestSessions,raceEvidence,reminders};
+// V16: bounded, read-only personal observations; no new scores or prescriptions.
+// One observation per workout day, with explicit coverage and comparable cohorts.
+function personalLearning(state,activity,end){
+ if(!C.iso(end))return null;
+ const day=C.day(end),first=C.fromDay(day-84),recent=C.fromDay(day-28);
+ const validDate=r=>r&&C.iso(r.date)&&r.date>=first&&r.date<end;
+ const median=xs=>{const a=[...xs].sort((a,b)=>a-b),m=Math.floor(a.length/2);return a.length%2?a[m]:(a[m-1]+a[m])/2};
+ const valid=(x,min,max)=>Number.isFinite(x)&&x>=min&&x<=max;
+ // Conflicting or duplicated days are not counted as independent evidence.
+ const unique=(rows,key)=>{const m=new Map();for(const r of rows||[])if(validDate(r)){const k=key(r);m.set(k,m.has(k)?null:r)}return m};
+ const workouts=unique(activity.filter(w=>w&&w.hours>0&&['Swim','Bike','Run','Strength','Other','Walk'].includes(w.type)),r=>r.date);
+ const sleep=unique(state.garminDays,r=>r.date),food=unique(state.nutrition,r=>r.date);
+ const reviews=unique(state.sessionReviews,r=>r.date+'|'+r.sport),checkIns=unique(state.checkIns,r=>r.date),groups=new Map(),candidates=[];
+ const bucket=(w)=>w.type+'|'+(w.hours<.75?'30–44 min':w.hours<1.5?'45–89 min':w.hours<2.5?'90–149 min':'150–240 min');
+ const add=(key,row)=>{if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row)};
+ for(const w of workouts.values()){
+  if(!w||!['Swim','Bike','Run'].includes(w.type)||!valid(w.hours,.5,4))continue;
+  const cohort=bucket(w),report=reviews.get(w.date+'|'+w.type),reported=({easy:0,moderate:1,hard:2})[report?.effort];
+  const fromReview=reported!==undefined&&report.execution==='as-planned';
+  const fromRpe=!report&&w.source==='TrainingPeaks'&&valid(w.rpe,1,10);
+  const effort=fromReview?reported:fromRpe?w.rpe:null,measure=fromReview?'review':'rpe';
+  if(effort!==null){
+   const h=sleep.get(w.date)?.sleepHours;
+   if(valid(h,2,15))add('sleep|'+cohort+'|'+measure,{date:w.date,x:h,y:effort});
+   const f=food.get(C.fromDay(C.day(w.date)-1));
+   if(f?.complete&&valid(f.carbs,1,1500)&&typeof f.source==='string'&&f.source)
+    add('carbs|'+cohort+'|'+measure+'|'+f.source,{date:w.date,x:f.carbs,y:effort});
+  }
+  if(w.type==='Bike'&&valid(w.hr,60,220)&&valid(w.power,40,700))
+   add('bike|'+cohort+'|'+Math.floor(w.hr/10),{date:w.date,x:w.hr,y:w.power});
+ }
+ for(const r of checkIns.values()){
+  const y=({low:0,moderate:1,high:2})[r?.fatigue],x=r?sleep.get(r.date)?.sleepHours:null;
+  if(y!==undefined&&valid(x,2,15))add('fatigue|Morning|check-in|review',{date:r.date,x,y});
+ }
+ for(const [key,rows] of groups){
+  const [kind,sport,duration,measure]=key.split('|');
+  if(rows.length<10||rows.filter(r=>r.date>=recent).length<3)continue;
+  let a,b,title,detail,score;
+  if(kind==='bike'){
+   a=rows.filter(r=>r.date<recent);b=rows.filter(r=>r.date>=recent);
+   if(a.length<5||b.length<5)continue;
+   const old=median(a.map(r=>r.y)),now=median(b.map(r=>r.y)),hrDiff=Math.abs(median(a.map(r=>r.x))-median(b.map(r=>r.x)));
+   if(hrDiff>3||now-old<Math.max(8,old*.06))continue;
+   title='Cycling power has been higher at a similar pulse';
+   detail='Median '+Math.round(now)+' W vs '+Math.round(old)+' W on '+duration+' rides in a similar average heart-rate band. '+b.length+' recent / '+a.length+' earlier rides.';
+   score=(now-old)/old;
+  }else{
+   const split=median(rows.map(r=>r.x));a=rows.filter(r=>r.x<split);b=rows.filter(r=>r.x>split);
+   if(a.length<5||b.length<5||!a.some(r=>r.date>=recent)||!b.some(r=>r.date>=recent))continue;
+   const low=median(a.map(r=>r.x)),high=median(b.map(r=>r.x)),change=median(a.map(r=>r.y))-median(b.map(r=>r.y));
+   if(change<1||high-low<(kind==='carbs'?50:.75))continue;
+   const unit=kind==='carbs'?' g carbohydrate logged the previous day':' h sleep',format=v=>kind==='carbs'?Math.round(v):v.toFixed(1);
+   title=kind==='fatigue'?'Morning fatigue was reported lower after longer sleep':sport+' sessions tended to feel easier '+(kind==='sleep'?'after longer sleep':'after higher logged carbohydrate intake');
+   detail='Median '+format(high)+unit+' vs '+format(low)+unit+'; '+b.length+' vs '+a.length+(kind==='fatigue'?' morning check-ins.':' '+duration+' sessions with '+(measure==='rpe'?'TrainingPeaks recorded RPE.':'reported effort.'));
+   score=change/(measure==='rpe'?9:2);
+  }
+  candidates.push({title,detail,kind,count:a.length+b.length,score});
+ }
+ candidates.sort((a,b)=>b.count-a.count||b.score-a.score||a.kind.localeCompare(b.kind));
+ const best=candidates[0];return best?{...best,note:'Observed in the last 84 completed days. Association only; terrain, intensity, conditions and other factors may differ.'}:null;
+}
+const api={personalLearning,healthMonitor,sleepReview,cardioTrend,performanceRecords,disciplineTrend,nutrientReview,composition,syncMonitor,extendedReview,enduranceProgress,advisor,WEIGHT_GOAL,LOSS_RATE,age,latest,effectiveWorkouts,training,weightRecords,weight,overall,freshness,recovery,trainingLoad,weeklyReview,bestSessions,raceEvidence,reminders};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.Progress=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
 

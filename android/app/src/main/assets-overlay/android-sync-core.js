@@ -8,9 +8,10 @@ const pick=(o,keys)=>Object.fromEntries(keys.filter(k=>finite(o[k])).map(k=>[k,o
 const near=(a,b)=>a.date===b.date&&a.type===b.type&&a.hours>0&&b.hours>0&&Math.abs(a.hours-b.hours)<=Math.max(2/60,Math.max(a.hours,b.hours)*.04)&&
   (a.distance>0&&b.distance>0?Math.abs(a.distance-b.distance)<=Math.max(100,Math.max(a.distance,b.distance)*.04):String(a.title).toLowerCase()===String(b.title).toLowerCase());
 function effectiveWorkouts(manual,garmin){
-  const used=new Set(),rows=[...manual];
+  const used=new Set(),rows=[...manual],index=new Map();
+  manual.forEach((w,i)=>{const k=w.date+"|"+w.type;if(!index.has(k))index.set(k,[]);index.get(k).push({w,i})});
   for(const a of garmin){
-    const candidates=manual.map((w,i)=>({w,i})).filter(({w,i})=>!used.has(i)&&near(a,w));
+    const candidates=(index.get(a.date+"|"+a.type)||[]).filter(({w,i})=>!used.has(i)&&near(a,w));
     if(candidates.length){
       const {i}=candidates.sort((x,y)=>Math.abs(x.w.hours-a.hours)-Math.abs(y.w.hours-a.hours))[0];
       used.add(i);
@@ -36,8 +37,9 @@ function mergeRenpho(previous, incoming, end, key){
  return {rows:[...dates.values()].sort((a,b)=>a.date.localeCompare(b.date)),changed};
 }
 function mergeNative(previous,snapshot,end,C,G){
-  const next=C.validBackup(structuredClone(previous)),cursor={...(next.androidSyncCursor||{})},messages=[];
-  const g=snapshot.garmin||{},h=snapshot.health||{};
+  const g=snapshot.garmin||{},h=snapshot.health||{},prior=previous.androidSyncCursor||{};
+  if(!(typeof g.fetchedAt==='string'&&prior.garmin!==g.fetchedAt)&&!(typeof h.fetchedAt==='string'&&prior.health!==h.fetchedAt))return {next:previous,changed:false};
+  const next=C.validBackup(structuredClone(previous)),cursor={...prior},messages=[];
   if(typeof g.fetchedAt==='string'&&cursor.garmin!==g.fetchedAt){
     const incoming=(Array.isArray(g.activities)?g.activities:[]).filter(a=>a&&isDate(a.date,end)&&typeof a.key==='string'&&a.key.startsWith('id:')&&typeof a.title==='string'&&a.title.length<=300&&typeof a.activityType==='string'&&['Swim','Bike','Run','Walk','Strength','Other'].includes(a.type)&&finite(a.hours)&&a.hours>0&&a.hours<=168)
       .map(a=>({date:a.date,key:a.key,title:a.title,type:a.type,activityType:a.activityType,hours:a.hours,source:'Garmin',distance:finite(a.distance)?a.distance:null,hr:finite(a.hr)?a.hr:null,power:finite(a.power)?a.power:null,maxHr:finite(a.maxHr)?a.maxHr:null}));

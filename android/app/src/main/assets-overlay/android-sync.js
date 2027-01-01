@@ -1,7 +1,7 @@
 (function(){
 'use strict';
 if(!window.AndroidSync)return;
-let syncStatus={},lastStatus='';
+let syncStatus={},lastStatus='',lastRevision=null,lastCursor=null,pollTimer=null,lastError=null;
 const fmt=t=>t?new Date(t).toLocaleString('en-AU',{timeZone:'Australia/Brisbane',dateStyle:'medium',timeStyle:'short'}):'Not yet synced';
 function syncQuickPanel(){
   const container=document.createElement('section');container.id='androidSyncQuickPanel';container.className='card v151-quick-settings';
@@ -93,18 +93,24 @@ window.finishNativeTrainingPeaksImport=function(){
   }catch(e){toast('TrainingPeaks import failed: '+e.message,'error')}
   finally { AndroidSync.clearTrainingPeaksCsv(); }
 };
-window.refreshAndroidSync=function(){
+window.refreshAndroidSync=function(force=true){
   try{
-    const s=JSON.parse(AndroidSync.getSnapshot()), status=JSON.stringify([s.busy,s.garminLast,s.healthLast,s.garminConnected,s.healthConnected,s.auto,s.garminMessage,s.healthMessage,s.garmin?.fetchedAt]);
+    const revision=typeof AndroidSync.getSnapshotRevision==='function'?AndroidSync.getSnapshotRevision():null;
+    const cursor=JSON.stringify(state.androidSyncCursor||{});
+    if(!force&&revision!==null&&revision===lastRevision&&cursor===lastCursor&&!loadError)return;
+    const s=JSON.parse(AndroidSync.getSnapshot()), status=JSON.stringify([s.busy,s.garminLast,s.healthLast,s.garminConnected,s.healthConnected,s.auto,s.garminMessage,s.healthMessage,s.garmin?.fetchedAt,s.health?.fetchedAt]);
     syncStatus=s;
     if(!loadError){
       const result=AndroidSyncCore.mergeNative(state,s,today(),C,G);
       if(result.changed){if(!save(result.next,false))return;syncRender();toast('Automatic sync: dashboard updated','success');}
     }
     if(status!==lastStatus){lastStatus=status;place();}
-  }catch(e){console.warn('Local sync could not be merged');toast('Automatic sync data could not be validated; existing data kept','error');}
+    lastRevision=revision;lastCursor=JSON.stringify(state.androidSyncCursor||{});lastError=null;
+  }catch(e){lastRevision=null;const msg='Automatic sync data could not be validated; existing data kept';if(lastError!==msg){lastError=msg;console.warn('Local sync could not be merged');toast(msg,'error');}}
 };
+function stopPoll(){if(pollTimer!==null){clearInterval(pollTimer);pollTimer=null}}
+function startPoll(){stopPoll();if(!document.hidden)pollTimer=setInterval(()=>window.refreshAndroidSync(false),30000)}
 window.refreshAndroidSync();
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)window.refreshAndroidSync()});
-setInterval(()=>{if(!document.hidden)window.refreshAndroidSync()},15000);
+startPoll();
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPoll();else{window.refreshAndroidSync();startPoll()}});
 })();

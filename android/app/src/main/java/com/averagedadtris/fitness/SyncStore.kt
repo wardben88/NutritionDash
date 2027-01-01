@@ -79,6 +79,19 @@ class SyncStore(private val context: Context) {
         if (success) edit.putString("${provider}_last", java.time.Instant.now().toString())
         edit.apply()
     }
+    // Small, non-secret revision token. Avoid reading/parsing cached provider payloads on unchanged polls.
+    fun snapshotRevision(): String = JSONObject()
+        .put("garminConnected", garminEnabled).put("healthConnected", healthEnabled).put("auto", autoEnabled)
+        .put("garminMessage", prefs.getString("garmin_message", ""))
+        .put("healthMessage", prefs.getString("health_message", ""))
+        .put("garminLast", prefs.getString("garmin_last", ""))
+        .put("healthLast", prefs.getString("health_last", ""))
+        .apply {
+            for (provider in listOf("garmin", "health")) {
+                val file = File(context.filesDir, "sync_${provider}.json")
+                put(provider, "${file.lastModified()}:${file.length()}")
+            }
+        }.toString()
     fun snapshot(): JSONObject = JSONObject()
         .put("garminConnected", garminEnabled).put("healthConnected", healthEnabled).put("auto", autoEnabled)
         .put("garminMessage", prefs.getString("garmin_message", "Connect a personal Garmin API key"))
