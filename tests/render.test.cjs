@@ -397,3 +397,39 @@ test('Studio detail Back returns to actual originating page without recording st
  await b.events.click[0]({target:{closest:()=>({dataset:{back:'true',go:'overview'}})}});
  assert.equal(vm.runInContext('page',b.context),'training');assert.equal(b.writes(),0);
 });
+
+test('Pulse review uses real readings and weekly gaps remain unrecorded',()=>{
+ const C=require('../core'),s=C.blank(),d=new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ s.garminDays=[{date:d,readiness:84,sleepHours:7.5,restingHr:52},{date:C.fromDay(C.day(d)-1),readiness:0},{date:C.fromDay(C.day(d)-3),readiness:67}];
+ const a=boot(JSON.stringify(s));assert.match(a.main.innerHTML,/pulse-hero-atmosphere/);assert.match(a.main.innerHTML,/Garmin Training Readiness 84 out of 100/);assert.match(a.main.innerHTML,/Resting HR<\/span><strong>52 bpm/);
+ a.go('progress');assert.match(a.main.innerHTML,/3\/7 days recorded/);assert.equal((a.main.innerHTML.match(/pulse-bar-track missing/g)||[]).length,4);assert.match(a.main.innerHTML,/readiness 0 out of 100/);
+ const blank=boot(null);blank.go('progress');assert.doesNotMatch(blank.main.innerHTML,/pulse-bars/);assert.equal(a.writes(),0);assert.equal(blank.writes(),0);
+});
+
+test('V17.1 adaptive photos are plan-led, with explicit recovery and honest unknown fallback',()=>{
+ const a=boot(null),run=x=>vm.runInContext(x,a.context);
+ assert.equal(run('pulseHeroTheme({known:false,entries:[]})'),'coast');
+ assert.equal(run('pulseHeroTheme({known:true,entries:[]})'),'coast');
+ assert.equal(run('pulseHeroTheme({known:true,rest:true,entries:[{type:"Day Off"}]})'),'recovery');
+ assert.equal(run('pulseHeroTheme({known:true,entries:[{type:"Swim",planned:1}]})'),'swim');
+ assert.equal(run('pulseHeroTheme({known:true,entries:[{type:"Bike",planned:2},{type:"Run",planned:1}]})'),'bike');
+ assert.equal(run('pulseHeroTheme({known:true,entries:[{type:"Bike",planned:1},{type:"Run",planned:2}]})'),'run');
+ assert.equal(run('pulseHeroTheme({known:true,entries:[{type:"Strength",planned:1}]})'),'coast');
+ assert.match(a.main.innerHTML,/pulse-image-coast/);
+ assert.equal(a.writes(),0);
+});
+test('V17.1 surfaces one ranked focus, a safe contextual hydration draft and on-demand progress',async()=>{
+ const C=require('../core'),A=require('../coach'),s=C.blank(),d=new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ s.planDays=A.parsePlan('WorkoutDay,WorkoutType,Title,PlannedDuration\n'+d+',Bike,Race prep,3',d,d).days;
+ const a=boot(JSON.stringify(s)),run=x=>vm.runInContext(x,a.context);
+ const html=a.main.innerHTML;assert.match(html,/pulse-image-bike/);assert.match(html,/pulse-priority[^]*?Today’s focus/);assert.equal((html.match(/Today’s focus/g)||[]).length,1);assert.ok(html.indexOf('pulse-priority')<html.indexOf('Today’s plan'));
+ assert.match(html,/data-pulse-fuel="true"/);
+ await a.events.click[0]({target:{closest:()=>({dataset:{pulseFuel:'true'}})}});
+ assert.equal(run('page'),'fuel');assert.match(a.main.innerHTML,/<details open><summary>Optional sweat estimate/);
+ assert.equal(run('fuelDraft.sport'),'Bike');assert.equal(run('fuelDraft.hours'),3);assert.equal(run('fuelDraft.water'),0);assert.equal(run('fuelDraft.tolerance'),'planned');assert.equal(run('(state.fuelPractices||[]).length'),0);
+ a.go('training');assert.match(a.main.innerHTML,/data-pulse-fuel="true"/);
+ a.go('progress');assert.match(a.main.innerHTML,/Am I on track\?/);assert.match(a.main.innerHTML,/Explore your progress/);assert.match(a.main.innerHTML,/<details class="v153-disclosure"><summary><span>Weight trend and body composition/);
+ assert.equal(a.writes(),0);
+ const existing={date:d,sport:'Bike',hours:2.5,gels:4,mix:3,water:2500,capacity:3000,carbGel:25,carbMix:60,sodiumGel:0,sodiumMix:1000,tolerance:'comfortable',heat:true,preKg:85.25,postKg:84.10,urineMl:0};
+ s.fuelPractices=[existing];const b=boot(JSON.stringify(s));await b.events.click[0]({target:{closest:()=>({dataset:{pulseFuel:'true'}})}});assert.equal(vm.runInContext('fuelDraft.water',b.context),2500);assert.equal(vm.runInContext('fuelDraft.preKg',b.context),85.25);assert.equal(b.writes(),0);
+});

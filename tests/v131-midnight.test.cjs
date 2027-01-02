@@ -5,7 +5,7 @@ test('Midnight CSS is available in PWA and native build, with coherent versions'
   assert.match(html,/style\.css[^>]*><link rel="stylesheet" href="\.\/midnight\.css">/);
   assert.match(read('sw.js'),/midnight\.css/);
   assert.match(android,/"style\.css", "midnight\.css"/);
-  assert.match(android,/versionCode = 170/);assert.match(android,/versionName = "17\.0"/);
+  assert.match(android,/versionCode = 171/);assert.match(android,/versionName = "17\.1"/);
   assert.match(css,/prefers-reduced-motion:reduce/);
   assert.match(css,/data-motion="on"/);
   assert.match(css,/var\(--nav-drop\)/);

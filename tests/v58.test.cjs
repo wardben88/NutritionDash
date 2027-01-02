@@ -25,5 +25,5 @@ test('advisory and endurance tracker use recorded evidence, not target estimates
  const prompts=P.advisor(s,[],end,G.race([],[],end,C.raceGoals()));assert.ok(prompts.some(x=>x.title==='Nutrition log coverage'));assert.ok(prompts.some(x=>x.title==='RENPHO data gap'));assert.ok(prompts.some(x=>x.title==='Race estimate evidence'));
 });
 test('retired OCR and scan interface are not packaged or pre-cached',()=>{
- const app=fs.readFileSync('app.js','utf8'),html=fs.readFileSync('index.html','utf8'),sw=fs.readFileSync('sw.js','utf8'),gradle=fs.readFileSync('android/app/build.gradle.kts','utf8');assert.doesNotMatch(app,/Tanita|tanitaPhoto|scanForm/);assert.doesNotMatch(html,/tanita\.js/);assert.doesNotMatch(sw,/tanita\.js|\/ocr\/|\/pdf\//);assert.match(gradle,/exclude\("tanita\.js", "ocr\/\*\*", "pdf\/\*\*"\)/);assert.match(gradle,/versionCode = 170/);
+ const app=fs.readFileSync('app.js','utf8'),html=fs.readFileSync('index.html','utf8'),sw=fs.readFileSync('sw.js','utf8'),gradle=fs.readFileSync('android/app/build.gradle.kts','utf8');assert.doesNotMatch(app,/Tanita|tanitaPhoto|scanForm/);assert.doesNotMatch(html,/tanita\.js/);assert.doesNotMatch(sw,/tanita\.js|\/ocr\/|\/pdf\//);assert.match(gradle,/exclude\("tanita\.js", "ocr\/\*\*", "pdf\/\*\*"\)/);assert.match(gradle,/versionCode = 171/);
 });

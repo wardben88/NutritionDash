@@ -1,8 +1,8 @@
-name: Fitness Dashboard Android V17.0
+name: Fitness Dashboard Android V17.1
 on:
   push:
     branches: [main, android-auto-sync-v4, review-v16-intelligence]
-    paths: ["index.html", "app.js", "circuit.js", "coach.js", "nutrition-coach.js", "training-calendar.js", "circuit/**", "style.css", "midnight.css", "core.js", "progress.js", "garmin.js", "manifest.webmanifest", "sw.js", "tests/**", 'android/**', '.github/workflows/fitness-android-v4.yml']
+    paths: ["index.html", "app.js", "circuit.js", "coach.js", "nutrition-coach.js", "training-calendar.js", "circuit/**", "style.css", "midnight.css", "pulse-*.webp", "core.js", "progress.js", "garmin.js", "manifest.webmanifest", "sw.js", "tests/**", 'android/**', '.github/workflows/fitness-android-v4.yml']
   workflow_dispatch:
 concurrency:
   group: fitness-android-v4-${{ github.ref }}
@@ -34,7 +34,7 @@ jobs:
       - name: Publish APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Fitness-Dashboard-V17.0
+          name: Fitness-Dashboard-V17.1
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - name: Publish SDK signing tool for local signing
